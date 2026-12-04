@@ -135,6 +135,176 @@ describe("documents.get", () => {
   });
 });
 
+describe("documents.get title search", () => {
+  it("matches complete title terms case-insensitively", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("documents", {
+        title: "Quarterly Report",
+        ownerId: "user-a",
+      });
+      await ctx.db.insert("documents", {
+        title: "Project Plan",
+        ownerId: "user-a",
+      });
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+      searchTerm: "REPORT",
+    });
+
+    expect(result.page.map((document) => document.title)).toEqual([
+      "Quarterly Report",
+    ]);
+  });
+
+  it("supports partial prefix matches", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("documents", {
+        title: "Project Proposal",
+        ownerId: "user-a",
+      });
+      await ctx.db.insert("documents", {
+        title: "Personal Notes",
+        ownerId: "user-a",
+      });
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+      searchTerm: "proj",
+    });
+
+    expect(result.page.map((document) => document.title)).toEqual([
+      "Project Proposal",
+    ]);
+  });
+
+  it("returns an empty page when no titles match", async () => {
+    const t = convexTest(schema, modules);
+    await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Meeting Notes",
+        ownerId: "user-a",
+      }),
+    );
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+      searchTerm: "invoice",
+    });
+
+    expect(result.page).toEqual([]);
+    expect(result.isDone).toBe(true);
+  });
+
+  it("restores the owner list when the search term is cleared", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("documents", {
+        title: "Alice Notes",
+        ownerId: "user-a",
+      });
+      await ctx.db.insert("documents", {
+        title: "Bob Notes",
+        ownerId: "user-b",
+      });
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+      searchTerm: "   ",
+    });
+
+    expect(result.page.map((document) => document.title)).toEqual([
+      "Alice Notes",
+    ]);
+  });
+
+  it("restricts matches to the authenticated owner, not organizationId", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("documents", {
+        title: "Private Project",
+        ownerId: "user-b",
+      });
+      await ctx.db.insert("documents", {
+        title: "Organization Project",
+        ownerId: "user-b",
+        organizationId: "org-a",
+      });
+      await ctx.db.insert("documents", {
+        title: "Alice Project",
+        ownerId: "user-a",
+      });
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+      searchTerm: "project",
+    });
+
+    expect(result.page.map((document) => document.title)).toEqual([
+      "Alice Project",
+    ]);
+    expect(result.page.every((document) => document.ownerId === "user-a")).toBe(
+      true,
+    );
+  });
+
+  it("rejects unauthenticated title searches", async () => {
+    const t = convexTest(schema, modules);
+
+    await expect(
+      t.query(api.documents.get, {
+        paginationOpts: pagination(10),
+        searchTerm: "private",
+      }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("paginates search results", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      for (let index = 1; index <= 5; index += 1) {
+        await ctx.db.insert("documents", {
+          title: `Project Document ${index}`,
+          ownerId: "user-a",
+        });
+      }
+      await ctx.db.insert("documents", {
+        title: "Other document",
+        ownerId: "user-a",
+      });
+    });
+
+    const alice = asUser(t, "user-a");
+    const firstPage = await alice.query(api.documents.get, {
+      paginationOpts: pagination(2),
+      searchTerm: "project",
+    });
+    const secondPage = await alice.query(api.documents.get, {
+      paginationOpts: pagination(2, firstPage.continueCursor),
+      searchTerm: "project",
+    });
+    const thirdPage = await alice.query(api.documents.get, {
+      paginationOpts: pagination(2, secondPage.continueCursor),
+      searchTerm: "project",
+    });
+
+    const results = [...firstPage.page, ...secondPage.page, ...thirdPage.page];
+    expect(results).toHaveLength(5);
+    expect(results.every((document) => document.title.startsWith("Project"))).toBe(
+      true,
+    );
+    expect(firstPage.isDone).toBe(false);
+    expect(secondPage.isDone).toBe(false);
+    expect(thirdPage.isDone).toBe(true);
+  });
+});
+
 describe("documents.getById", () => {
   it("allows the owner to retrieve their document", async () => {
     const t = convexTest(schema, modules);

@@ -54,12 +54,25 @@ export const create = mutation({
 
 
 export const get = query({
-  args: {paginationOpts: paginationOptsValidator},
-  handler: async (ctx,args) => {
+  args: {
+    paginationOpts: paginationOptsValidator,
+    searchTerm: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
     const user = await ctx.auth.getUserIdentity();
 
     if (!user) {
       throw new ConvexError("Unauthorized");
+    }
+
+    const searchTerm = args.searchTerm?.trim();
+    if (searchTerm) {
+      return await ctx.db
+        .query("documents")
+        .withSearchIndex("search_title", (q) =>
+          q.search("title", searchTerm).eq("ownerId", user.subject),
+        )
+        .paginate(args.paginationOpts);
     }
 
     return await ctx.db

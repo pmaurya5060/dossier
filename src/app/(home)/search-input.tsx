@@ -1,21 +1,19 @@
 "use client"
 
 import { SearchIcon, XIcon } from "lucide-react"
-import { useRef, useState } from "react"
+import { useRef } from "react"
 import { Button } from "@/src/components/ui/button"
 import { useSearchParam } from "@/src/hooks/use-search-param"
 
 export const SearchInput = () => {
-    const [, setSearchParam] = useSearchParam("search")
-    const [value, setValue] = useState("")
+    const [value, setSearchParam] = useSearchParam("search")
     const inputRef = useRef<HTMLInputElement>(null)
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setValue(e.target.value)
+        setSearchParam(e.target.value)
     }
 
     const handleClear = () => {
-        setValue("")
         setSearchParam("")
         inputRef.current?.blur()
     }
@@ -24,7 +22,6 @@ export const SearchInput = () => {
         e.preventDefault()
 
         const trimmedValue = value.trim()
-        setValue(trimmedValue)
         setSearchParam(trimmedValue)
         inputRef.current?.blur()
     }

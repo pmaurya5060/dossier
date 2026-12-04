@@ -1,17 +1,17 @@
 "use client"
 
+import { Component, type ReactNode } from "react"
 import { usePaginatedQuery } from "convex/react"
 import { Navbar } from "./navbar"
 import { TemplatesGallery } from "./templates-gallery"
 import { api } from "../../../convex/_generated/api"
 import { DocumentsTable } from "./documents.table"
+import { useSearchParam } from "@/src/hooks/use-search-param"
+import { useDebouncedValue } from "@/src/hooks/use-debounced-value"
 
 const Home = () => {
-  const {
-    results,
-    status,
-    loadMore
-  } = usePaginatedQuery(api.documents.get,{},{initialNumItems:5});
+  const [searchParam] = useSearchParam("search");
+  const searchTerm = useDebouncedValue(searchParam.trim(), 350).trim();
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -20,14 +20,55 @@ const Home = () => {
       </div>
       <div className="mt-16 p-4">
         <TemplatesGallery />
-        <DocumentsTable 
-          documents={results} 
-          loadMore={loadMore}
-          status={status}
-        />
+        <DocumentsErrorBoundary key={searchTerm}>
+          <DocumentResults searchTerm={searchTerm || undefined} />
+        </DocumentsErrorBoundary>
       </div>
     </div>
   )
+}
+
+const DocumentResults = ({ searchTerm }: { searchTerm?: string }) => {
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.documents.get,
+    { searchTerm },
+    { initialNumItems: 5 },
+  );
+
+  return (
+    <DocumentsTable
+      documents={results}
+      loadMore={loadMore}
+      status={status}
+    />
+  );
+};
+
+interface DocumentsErrorBoundaryState {
+  hasError: boolean;
+}
+
+class DocumentsErrorBoundary extends Component<
+  { children: ReactNode },
+  DocumentsErrorBoundaryState
+> {
+  state: DocumentsErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): DocumentsErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <p role="alert" className="mx-auto max-w-screen-xl px-16 py-6 text-sm text-red-600">
+          Unable to load documents. Try changing or clearing the search.
+        </p>
+      );
+    }
+
+    return this.props.children;
+  }
 }
 
 export default Home

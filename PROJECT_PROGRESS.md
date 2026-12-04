@@ -28,7 +28,7 @@
   - Editor route retrieves and authorizes a document before mounting (P0-03 complete).
   - Editor content is autosaved through a serialized, debounced owner-only save pipeline (P0-05 complete).
   - Lint/build pass with existing non-blocking warnings.
-  - Search is disconnected.
+  - Document title search uses the owner-filtered `search_title` index (P1-01 complete).
   - Team sharing is absent; `organizationId` alone grants no authorization.
 
 ## P0 tasks
@@ -47,7 +47,7 @@
 
 | ID | Task | Status | Depends on | Primary files | Verification | Notes |
 |---|---|---|---|---|---|---|
-| P1-01 | Document search | NOT STARTED | P0-02 | Search input/page/hook; `convex/documents.ts`; schema | Owner-filtered search tests | No organization-only access. |
+| P1-01 | Document search | COMPLETE | P0-02 | Search input/page/hook; `convex/documents.ts`; schema | Matching/partial/empty/owner/auth/pagination tests; lint/tsc/test/build | Nuqs-driven search is debounced; the existing search index provides case-insensitive prefix matching, filtered only by authenticated owner. |
 | P1-02 | Template initial content | NOT STARTED | P0-04; P0-07; P1-06 | Templates, template gallery, editor, Convex | Template creation/reload/validation tests | Convert templates to TipTap JSON and fix asset typo. |
 | P1-03 | Mutation/route error handling | NOT STARTED | P0-02 through P0-06 | Home/editor/dialog components | Mutation and route error tests | No silent close/failure. |
 | P1-04 | Complete menus/placeholders | NOT STARTED | P0-03 through P0-06 | Editor navbar/toolbar; home menu | Handler/manual UI tests | Remove or implement console-only controls. |
@@ -286,10 +286,31 @@ Completed on 2026-12-05:
 
 **P0-06 status: COMPLETE.**
 
+## P1-01 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- Connected the search input directly to the existing Nuqs `search` parameter; clearing it restores the owner-scoped paginated list.
+- Debounced the search term by 350ms before querying Convex.
+- Extended `documents.get` to use the existing `search_title` index for non-empty terms and paginate ranked results; empty terms retain the `by_owner_id` listing path.
+- Convex full-text search supports case-insensitive matching and prefix matching for the final search term. The query filters by authenticated `user.subject`; neither frontend owner ID nor `organizationId` is trusted for access.
+- Added a scoped error boundary for document query failures so the dashboard header and templates remain available.
+- Added tests for exact/case-insensitive match, prefix match, empty results, clearing search, owner/organization isolation, unauthenticated access, and search pagination. No schema or dependency changes were needed.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 25 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 3 test files, 41 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors (Git reports the existing LF-to-CRLF conversion notice for the home page). |
+
+**P1-01 status: COMPLETE.**
+
 ## Current blockers
 
-1. Search remains disconnected.
-2. Team sharing is not implemented; `organizationId` alone grants no authorization.
+1. Team sharing is not implemented; `organizationId` alone grants no authorization.
+2. Templates and image storage remain unimplemented.
 3. Existing non-blocking lint warnings remain.
 
 ## Change log
@@ -304,3 +325,4 @@ Completed on 2026-12-05:
 | 2026-12-04 | Completed P0-04: added canonical TipTap JSON content storage, explicit owner-only save mutation, authorized hydration, legacy/missing-content fallback, and content security tests. | Copilot |
 | 2026-12-04 | Completed P0-05: added debounced serialized autosave, status/retry UI, shared manual-save pipeline, unmount flush, and autosave/reload tests. All requested verification and standalone runtime validation passed. | Copilot |
 | 2026-12-05 | Completed P0-06: connected authorized document titles to the editor navbar, added validated owner-only rename with pending/failure handling, and verified title authorization, validation, and reload behavior. | Copilot |
+| 2026-12-05 | Completed P1-01: connected Nuqs search to debounced owner-filtered Convex full-text search, preserved pagination and clear behavior, added scoped query-error UI, and verified matching/security/pagination tests. | Copilot |
