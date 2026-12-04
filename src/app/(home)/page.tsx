@@ -61,9 +61,19 @@ class DocumentsErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <p role="alert" className="mx-auto max-w-screen-xl px-16 py-6 text-sm text-red-600">
-          Unable to load documents. Try changing or clearing the search.
-        </p>
+        <div
+          role="alert"
+          className="mx-auto flex max-w-screen-xl items-center gap-3 px-16 py-6 text-sm text-red-600"
+        >
+          <span>Unable to load documents. Try again or clear the search.</span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="underline"
+          >
+            Retry
+          </button>
+        </div>
       );
     }
 

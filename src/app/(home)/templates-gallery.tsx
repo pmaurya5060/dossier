@@ -21,22 +21,47 @@ export const TemplatesGallery = () => {
   const router = useRouter();
   const create = useMutation(api.documents.create);
   const [isCreating,setIsCreating] = useState(false);
+  const [creationError, setCreationError] = useState(false);
+  const [failedTitle, setFailedTitle] = useState<string | null>(null);
 
   const onTemplateClick = async (title:string) => {
     setIsCreating(true);
-    create({ title })
-      .then((documentId) => {
-        router.push(`/documents/${documentId}`);
-      })
-      .finally(() => {
-        setIsCreating(false);
-      });
+    setCreationError(false);
+    setFailedTitle(null);
+
+    let documentId: string;
+    try {
+      documentId = await create({ title });
+    } catch {
+      setIsCreating(false);
+      setCreationError(true);
+      setFailedTitle(title);
+      return;
+    }
+
+    setIsCreating(false);
+    router.push(`/documents/${documentId}`);
   }
 
   return (
     <div className="bg-[#F1F3F4]">
       <div className="max-w-7xl mx-auto px-16 py-6 flex flex-col gap-y-4">
         <h3 className="font-medium">Start a new document</h3>
+        {creationError && (
+          <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
+            <span>Could not create the document. Your selection is ready to retry.</span>
+            {failedTitle && (
+              <button
+                type="button"
+                onClick={() => void onTemplateClick(failedTitle)}
+                disabled={isCreating}
+                className="underline"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         <Carousel>
           <CarouselContent className="-ml-4">
             {templates.map((template) => (

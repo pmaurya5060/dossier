@@ -34,6 +34,7 @@ class QueryErrorBoundary extends Component<
         <DocumentMessage
           title="Unable to open document"
           message="The document ID may be invalid, or the document could not be loaded."
+          onRetry={() => window.location.reload()}
         />
       );
     }
@@ -93,15 +94,22 @@ const AuthorizedDocumentPage = ({ documentId }: DocumentPageClientProps) => {
 const DocumentMessage = ({
   title,
   message,
+  onRetry,
 }: {
   title: string;
   message: string;
+  onRetry?: () => void;
 }) => (
   <main className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
     <h1 className="text-xl font-semibold">{title}</h1>
-    <p role="status" className="text-sm text-muted-foreground">
+    <p role={onRetry ? "alert" : "status"} className="text-sm text-muted-foreground">
       {message}
     </p>
+    {onRetry && (
+      <button type="button" onClick={onRetry} className="text-sm text-blue-600 underline">
+        Retry
+      </button>
+    )}
     <Link href="/" className="text-sm text-blue-600 underline">
       Return to documents
     </Link>

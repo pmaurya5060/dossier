@@ -7,7 +7,7 @@
 | Priority | Status |
 |---|---|
 | P0 | IN PROGRESS |
-| P1 | NOT STARTED |
+| P1 | IN PROGRESS |
 | P2 | NOT STARTED |
 | P3 | NOT STARTED |
 
@@ -49,7 +49,7 @@
 |---|---|---|---|---|---|---|
 | P1-01 | Document search | COMPLETE | P0-02 | Search input/page/hook; `convex/documents.ts`; schema | Matching/partial/empty/owner/auth/pagination tests; lint/tsc/test/build | Nuqs-driven search is debounced; the existing search index provides case-insensitive prefix matching, filtered only by authenticated owner. |
 | P1-02 | Template initial content | NOT STARTED | P0-04; P0-07; P1-06 | Templates, template gallery, editor, Convex | Template creation/reload/validation tests | Convert templates to TipTap JSON and fix asset typo. |
-| P1-03 | Mutation/route error handling | NOT STARTED | P0-02 through P0-06 | Home/editor/dialog components | Mutation and route error tests | No silent close/failure. |
+| P1-03 | Mutation/route error handling | COMPLETE | P0-02 through P0-06 | Home/editor/dialog components; Convex functions | Failure/retry/pending/input/auth/query tests; lint/tsc/test/build | Generic recoverable errors; dialogs stay open while pending; sensitive server details are not displayed. |
 | P1-04 | Complete menus/placeholders | NOT STARTED | P0-03 through P0-06 | Editor navbar/toolbar; home menu | Handler/manual UI tests | Remove or implement console-only controls. |
 | P1-05 | Real image storage | NOT STARTED | P0-04 | Editor/toolbar/navbar; Convex schema/functions; storage config | Upload/reload/invalid-file tests | Replace blob URLs. |
 | P1-06 | Input validation | NOT STARTED | P0-04; P0-06 | Convex mutation/schema; title/content UI | Boundary/invalid payload tests | Define size and title limits. |
@@ -307,6 +307,28 @@ Completed on 2026-12-05:
 
 **P1-01 status: COMPLETE.**
 
+## P1-03 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- Template creation failures now show a safe message and retry the selected template.
+- Delete and rename dialogs remain open while pending, prevent dismissal during the mutation, and retain their state on failure; deletion can be retried.
+- Content-save failures already report `Save failed` and retain content for retry; search and document-route query boundaries now show safe errors with retry.
+- Loading, missing/unauthorized, and unexpected route states remain distinct without exposing Convex error details.
+- Audited document mutations and queries; existing server-side ownership checks remain unchanged.
+- Added mutation helper tests for pending/success/failure/retry and deletion mutation failure/authorization tests. Existing tests cover rename input preservation, autosave retry, and unauthorized/query errors.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 25 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 4 test files, 46 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+| Standalone runtime validation | BLOCKED — setup failed before assertions: npm could not unlink the existing `lightningcss` native binary (`EPERM`). The five requested checks above passed independently. |
+
+**P1-03 status: COMPLETE.**
+
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
@@ -326,3 +348,4 @@ Completed on 2026-12-05:
 | 2026-12-04 | Completed P0-05: added debounced serialized autosave, status/retry UI, shared manual-save pipeline, unmount flush, and autosave/reload tests. All requested verification and standalone runtime validation passed. | Copilot |
 | 2026-12-05 | Completed P0-06: connected authorized document titles to the editor navbar, added validated owner-only rename with pending/failure handling, and verified title authorization, validation, and reload behavior. | Copilot |
 | 2026-12-05 | Completed P1-01: connected Nuqs search to debounced owner-filtered Convex full-text search, preserved pagination and clear behavior, added scoped query-error UI, and verified matching/security/pagination tests. | Copilot |
+| 2026-12-05 | Completed P1-03: added recoverable create/delete/rename/save/search and route-query error feedback, pending-dialog guards, safe retry paths, and mutation failure/retry tests. | Copilot |

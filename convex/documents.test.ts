@@ -648,12 +648,67 @@ describe("documents.updateById", () => {
 describe("saveDocumentTitle", () => {
   it("keeps failed rename input available for retry", async () => {
     const enteredTitle = "Important document";
-    const save = vi.fn().mockRejectedValue(new Error("network failure"));
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network failure"))
+      .mockResolvedValue(undefined);
 
-    const result = await saveDocumentTitle(enteredTitle, save);
+    const failedResult = await saveDocumentTitle(enteredTitle, save);
 
-    expect(result).toMatchObject({ valid: false });
+    expect(failedResult).toMatchObject({ valid: false });
     expect(enteredTitle).toBe("Important document");
     expect(save).toHaveBeenCalledWith(enteredTitle);
+
+    const retriedResult = await saveDocumentTitle(enteredTitle, save);
+    expect(retriedResult).toEqual({ valid: true, title: enteredTitle });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("documents.removeById failures", () => {
+  const createDocument = (t: ReturnType<typeof convexTest>) =>
+    t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Private document",
+        ownerId: "user-a",
+      }),
+    );
+
+  it("rejects unauthenticated delete attempts", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+
+    await expect(
+      t.mutation(api.documents.removeById, { id: documentId }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects delete attempts by non-owners", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+
+    await expect(
+      asUser(t, "user-b").mutation(api.documents.removeById, {
+        id: documentId,
+      }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("reports a missing document without deleting anything", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run(async (ctx) => {
+      const id = await ctx.db.insert("documents", {
+        title: "Deleted document",
+        ownerId: "user-a",
+      });
+      await ctx.db.delete(id);
+      return id;
+    });
+
+    await expect(
+      asUser(t, "user-a").mutation(api.documents.removeById, {
+        id: documentId,
+      }),
+    ).rejects.toThrow("Document not found");
   });
 });

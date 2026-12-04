@@ -1,150 +1,21 @@
 {
   "planHash": "c0ee067a1a555bcc1cf2ff64776dbbc87a4f2b2df6b3e80a53f1dfed598affbf",
   "phase": "standalone",
-  "recordedAtUtc": "2026-12-04T18:37:20.4415302Z",
+  "recordedAtUtc": "2026-12-04T19:16:35.5380772Z",
   "retryCount": 0,
   "resetBaseline": false,
   "complete": true,
   "result": {
-    "setupSucceeded": true,
-    "setupDurationMs": 42760,
-    "setupFailureOutput": null,
-    "assertions": [
-      {
-        "name": "lint",
-        "kind": "process",
-        "verificationMethod": "exit-code",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "\r\n\u003E dossier@0.1.0 lint\r\n\u003E eslint\r\n\r\n\r\nE:\\Projects\\dossier\\convex\\_generated\\api.js\r\n  1:1  warning  Unused eslint-disable directive (no problems were reported)\r\n\r\nE:\\Projects\\dossier\\convex\\_generated\\dataModel.d.ts\r\n  1:1  warning  Unused eslint-disable directive (no problems were reported)\r\n\r\nE:\\Projects\\dossier\\convex\\_generated\\server.d.ts\r\n  1:1  warning  Unused eslint-disable directive (no problems were reported)\r\n\r\nE:\\Projects\\dossier\\convex\\_generated\\server.js\r\n  1:1  warning  Unused eslint-disable directive (no problems were reported)\r\n\r\nE:\\Projects\\dossier\\src\\app\\(home)\\document-row.tsx\r\n  4:25  warning  \u0027Circle\u0027 is defined but never used        @typescript-eslint/no-unused-vars\r\n  4:44  warning  \u0027MoreVertical\u0027 is defined but never used  @typescript-eslint/no-unused-vars\r\n  6:10  warning  \u0027Button\u0027 is defined but never used        @typescript-eslint/no-unused-vars\r\n\r\nE:\\Projects\\dossier\\src\\app\\(home)\\documents.table.tsx\r\n  7:3  warning  \u0027TableCaption\u0027 is defined but never used  @typescript-eslint/no-unused-vars\r\n\r\nE:\\Projects\\dossier\\src\\app\\(home)\\navbar.tsx\r\n  4:10  warning  \u0027UserProfile\u0027 is defined but never used  @typescript-eslint/no-unused-vars\r\n\r\nE:\\Projects\\dossier\\src\\app\\documents\\[documentid]\\editor.tsx\r\n  3:8  warning  \u0027Heading\u0027 is defined but never used  @typescript-eslint/no-unused-vars\r\n\r\nE:\\Projects\\dossier\\src\\app\\documents\\[documentid]\\navbar.tsx\r\n   82:11  warning  \u0027onSaveHTML\u0027 is assigned a value but never used       @typescript-eslint/no-unused-vars\r\n  121:11  warning  \u0027setHeading\u0027 is assigned a value but never used       @typescript-eslint/no-unused-vars\r\n  151:9   warning  \u0027bulletList\u0027 is assigned a value but never used       @typescript-eslint/no-unused-vars\r\n  155:9   warning  \u0027orderedList\u0027 is assigned a value but never used      @typescript-eslint/no-unused-vars\r\n  159:9   warning  \u0027clearFormatting\u0027 is assigned a value but never used  @typescript-eslint/no-unused-vars\r\n\r\nE:\\Projects\\dossier\\src\\app\\documents\\[documentid]\\toolbar.tsx\r\n    3:58   warning  \u0027Baseline\u0027 is defined but never used           @typescript-eslint/no-unused-vars\r\n    3:78   warning  \u0027Highlighter\u0027 is defined but never used        @typescript-eslint/no-unused-vars\r\n    3:91   warning  \u0027Image\u0027 is defined but never used              @typescript-eslint/no-unused-vars\r\n    3:177  warning  \u0027PaintRoller\u0027 is defined but never used        @typescript-eslint/no-unused-vars\r\n    9:3    warning  \u0027DialogClose\u0027 is defined but never used        @typescript-eslint/no-unused-vars\r\n   11:3    warning  \u0027DialogDescription\u0027 is defined but never used  @typescript-eslint/no-unused-vars\r\n   15:3    warning  \u0027DialogTrigger\u0027 is defined but never used      @typescript-eslint/no-unused-vars\r\n   20:8    warning  \u0027TextAlign\u0027 is defined but never used          @typescript-eslint/no-unused-vars\r\n  565:5    warning  \u0027isActive\u0027 is defined but never used           @typescript-eslint/no-unused-vars\r\n\r\nE:\\Projects\\dossier\\src\\extensions\\font-size.ts\r\n  3:10  warning  \u0027FontSize\u0027 is defined but never used  @typescript-eslint/no-unused-vars\r\n\r\n\u2716 25 problems (0 errors, 25 warnings)\r\n  0 errors and 4 warnings potentially fixable with the \u0060--fix\u0060 option.\r\n\r\n",
-        "durationMs": 11803
-      },
-      {
-        "name": "tsc-no-emit",
-        "kind": "process",
-        "verificationMethod": "exit-code",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "",
-        "durationMs": 5773
-      },
-      {
-        "name": "tests-pass",
-        "kind": "process",
-        "verificationMethod": "test-results",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "\r\n\u003E dossier@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m \u001B[36mv3.2.4 \u001B[39m\u001B[90mE:/Projects/dossier\u001B[39m\r\n\r\n \u001B[32m\u2713\u001B[39m src/constants/templates.test.ts \u001B[2m(\u001B[22m\u001B[2m1 test\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 6\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/app/documents/[documentid]/document-autosave.test.ts \u001B[2m(\u001B[22m\u001B[2m7 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 28\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m convex/documents.test.ts \u001B[2m(\u001B[22m\u001B[2m19 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 111\u001B[2mms\u001B[22m\u001B[39m\r\n\r\n\u001B[2m Test Files \u001B[22m \u001B[1m\u001B[32m3 passed\u001B[39m\u001B[22m\u001B[90m (3)\u001B[39m\r\n\u001B[2m      Tests \u001B[22m \u001B[1m\u001B[32m27 passed\u001B[39m\u001B[22m\u001B[90m (27)\u001B[39m\r\n\u001B[2m   Start at \u001B[22m 00:06:23\r\n\u001B[2m   Duration \u001B[22m 1.22s\u001B[2m (transform 262ms, setup 0ms, collect 432ms, tests 145ms, environment 100ms, prepare 689ms)\u001B[22m\r\n\r\n",
-        "durationMs": 3157,
-        "testResults": {
-          "testFramework": "vitest",
-          "runnerDetectedFrom": "package_json",
-          "testsTotal": 27,
-          "testsPassed": 27,
-          "testsFailed": 0,
-          "testsSkipped": 0,
-          "parseFailed": false
-        }
-      },
-      {
-        "name": "production-build",
-        "kind": "process",
-        "verificationMethod": "exit-code",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "\r\n\u003E dossier@0.1.0 build\r\n\u003E next build\r\n\r\n   \u25B2 Next.js 15.3.5\r\n   - Environments: .env.local\r\n\r\n   Creating an optimized production build ...\r\n \u2713 Compiled successfully in 4.0s\r\n   Linting and checking validity of types ...\r\n\r\n./src/app/(home)/document-row.tsx\r\n4:25  Warning: \u0027Circle\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n4:44  Warning: \u0027MoreVertical\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n6:10  Warning: \u0027Button\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n\r\n./src/app/(home)/documents.table.tsx\r\n7:3  Warning: \u0027TableCaption\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n\r\n./src/app/(home)/navbar.tsx\r\n4:10  Warning: \u0027UserProfile\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n\r\n./src/app/documents/[documentid]/editor.tsx\r\n3:8  Warning: \u0027Heading\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n\r\n./src/app/documents/[documentid]/navbar.tsx\r\n82:11  Warning: \u0027onSaveHTML\u0027 is assigned a value but never used.  @typescript-eslint/no-unused-vars\r\n121:11  Warning: \u0027setHeading\u0027 is assigned a value but never used.  @typescript-eslint/no-unused-vars\r\n151:9  Warning: \u0027bulletList\u0027 is assigned a value but never used.  @typescript-eslint/no-unused-vars\r\n155:9  Warning: \u0027orderedList\u0027 is assigned a value but never used.  @typescript-eslint/no-unused-vars\r\n159:9  Warning: \u0027clearFormatting\u0027 is assigned a value but never used.  @typescript-eslint/no-unused-vars\r\n\r\n./src/app/documents/[documentid]/toolbar.tsx\r\n3:58  Warning: \u0027Baseline\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n3:78  Warning: \u0027Highlighter\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n3:91  Warning: \u0027Image\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n3:177  Warning: \u0027PaintRoller\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n9:3  Warning: \u0027DialogClose\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n11:3  Warning: \u0027DialogDescription\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n15:3  Warning: \u0027DialogTrigger\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n20:8  Warning: \u0027TextAlign\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n565:5  Warning: \u0027isActive\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n\r\n./src/extensions/font-size.ts\r\n3:10  Warning: \u0027FontSize\u0027 is defined but never used.  @typescript-eslint/no-unused-vars\r\n\r\ninfo  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules\r\n   Collecting page data ...\r\n   Generating static pages (0/6) ...\r\n   Generating static pages (1/6) \r\n   Generating static pages (2/6) \r\n   Generating static pages (4/6) \r\n \u2713 Generating static pages (6/6)\r\n   Finalizing page optimization ...\r\n   Collecting build traces ...\r\n\r\nRoute (app)                                 Size  First Load JS\r\n\u250C \u25CB /                                    23.6 kB         244 kB\r\n\u251C \u25CB /_not-found                            977 B         102 kB\r\n\u251C \u25CB /documents                             136 B         101 kB\r\n\u2514 \u0192 /documents/[documentid]               185 kB         366 kB\r\n\u002B First Load JS shared by all             101 kB\r\n  \u251C chunks/4bd1b696-4066cccd2bbc99aa.js  53.2 kB\r\n  \u251C chunks/684-546631c29d202d76.js       46.1 kB\r\n  \u2514 other shared chunks (total)          2.01 kB\r\n\r\n\r\n\u0192 Middleware                             90.9 kB\r\n\r\n\u25CB  (Static)   prerendered as static content\r\n\u0192  (Dynamic)  server-rendered on demand\r\n\r\n",
-        "durationMs": 33058
-      },
-      {
-        "name": "home-route-serves",
-        "kind": "http-probe",
-        "verificationMethod": "http-status",
-        "passed": true,
-        "timedOut": false,
-        "skipped": false,
-        "skippedReason": null,
-        "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022en\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/css/app/layout.css?v=1796409440262\u0022 data-precedence=\u0022next_static/css/app/layout.css\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/webpack.js?v=1796409440262\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/main-app.js?v=1796409440262\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app-pages-internals.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/layout.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/(home)/page.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022https://working-leopard-33.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js\u0022 data-clerk-js-script=\u0022true\u0022 async=\u0022\u0022 crossorigin=\u0022anonymous\u0022 data-clerk-publishable-key=\u0022pk_test_d29ya2luZy1sZW9wYXJkLTMzLmNsZXJrLmFjY291bnRzLmRldiQ\u0022\u003E\u003C/script\u003E\u003Clink rel=\u0022preload\u0022 href=\u0022https://working-leopard-33.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js\u0022 as=\u0022script\u0022 crossorigin=\u0022anonymous\u0022/\u003E\u003Ctitle\u003ECreate Next App\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Generated by create next app\u0022/\u003E\u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico\u0022 type=\u0022image/x-icon\u0022 sizes=\u002216x16\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/polyfills.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody class=\u0022__className_d8ebd1 \u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003Cdiv class=\u0022min-h-screen flex flex-col items-center justify-center gap-2\u0022\u003E\u003Csvg xmlns=\u0022http://www.w3.org/2000/svg\u0022 width=\u002224\u0022 height=\u002224\u0022 viewBox=\u00220 0 24 24\u0022 fill=\u0022none\u0022 stroke=\u0022currentColor\u0022 stroke-width=\u00222\u0022 stroke-linecap=\u0022round\u0022 stroke-linejoin=\u0022round\u0022 class=\u0022lucide lucide-loader size-6 text-muted-foreground animate-spin\u0022 aria-hidden=\u0022true\u0022\u003E\u003Cpath d=\u0022M12 2v4\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022m16.2 7.8 2.9-2.9\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022M18 12h4\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022m16.2 16.2 2.9 2.9\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022M12 18v4\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022m4.9 19.1 2.9-2.9\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022M2 12h4\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022m4.9 4.9 2.9 2.9\u0022\u003E\u003C/path\u003E\u003C/svg\u003E\u003Cp class=\u0022text-sm text-muted-foreground\u0022\u003EAuth Loading...\u003C/p\u003E\u003C/div\u003E\u003Cscript src=\u0022/_next/static/chunks/webpack.js?v=1796409440262\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript\u003E(self.__next_f=self.__next_f||[]).push([0])\u003C/script\u003E\u003Cscript\u003Eself.__next_f.push([1,\u00223:\\\u0022$Sreact.fragment\\\u0022\\n5:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022\\\u0022]\\n6:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/render-from-template-context.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022\\\u0022]\\n8:I[\\\u0022(app-pages-browser)/./node_modules/nuqs/dist/adapters/next/app.js\\\u0022,[\\\u0022app/layout\\\u0022,\\\u0022static/chunks/app/layout.js\\\u0022],\\\u0022NuqsAdapter\\\u0022]\\n9:I[\\\u0022(app-pages-browser)/./src/components/convex-client-provider.tsx\\\u0022,[\\\u0022app/layout\\\u0022,\\\u0022static/chunks/app/layout.js\\\u0022],\\\u0022default\\\u0022]\\n10:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/client-page.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022ClientPageRoot\\\u0022]\\n11:I[\\\u0022(app-pages-browser)/./src/app/(home)/page.tsx\\\u0022,[\\\u0022app/(home)/page\\\u0022,\\\u0022static/chunks/app/(home)/page.js\\\u0022],\\\u0022default\\\u0022]\\n12:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/metadata/metadata-boundary.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022OutletBoundary\\\u0022]\\n1d:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/metadata/metadata-boundary.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022ViewportBoundary\\\u0022]\\n22:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/metadata/metadata-boundary.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022MetadataBoundary\\\u0022]\\n26:I[\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/error-boundary.js\\\u0022,[\\\u0022app-pages-internals\\\u0022,\\\u0022static/chunks/app-pages-internals.js\\\u0022],\\\u0022\\\u0022]\\n:HL[\\\u0022/_next/static/css/app/layout.css?v=1796409440262\\\u0022,\\\u0022style\\\u0022]\\n2:{\\\u0022name\\\u0022:\\\u0022Preloads\\\u0022,\\\u0022env\\\u0022:\\\u0022Server\\\u0022,\\\u0022key\\\u0022:null,\\\u0022owner\\\u0022:null,\\\u0022stack\\\u0022:[],\\\u0022props\\\u0022:{\\\u0022preloadCallbacks\\\u0022:[\\\u0022$E(()=\\u003e{ctx.compone\n\u2026[truncated]",
-        "durationMs": 21888
-      }
-    ],
+    "setupSucceeded": false,
+    "setupDurationMs": 16231,
+    "setupFailureOutput": "setup step 0 \u0027npm\u0027 failed (exit=-4048, timedOut=False)\r\nnpm error code EPERM\r\nnpm error syscall unlink\r\nnpm error path E:\\Projects\\dossier\\node_modules\\lightningcss-win32-x64-msvc\\lightningcss.win32-x64-msvc.node\r\nnpm error errno -4048\r\nnpm error [Error: EPERM: operation not permitted, unlink \u0027E:\\Projects\\dossier\\node_modules\\lightningcss-win32-x64-msvc\\lightningcss.win32-x64-msvc.node\u0027] {\r\nnpm error   errno: -4048,\r\nnpm error   code: \u0027EPERM\u0027,\r\nnpm error   syscall: \u0027unlink\u0027,\r\nnpm error   path: \u0027E:\\\\Projects\\\\dossier\\\\node_modules\\\\lightningcss-win32-x64-msvc\\\\lightningcss.win32-x64-msvc.node\u0027\r\nnpm error }\r\nnpm error\r\nnpm error The operation was rejected by your operating system.\r\nnpm error It\u0027s possible that the file was already in use (by a text editor or antivirus),\r\nnpm error or that you lack permissions to access it.\r\nnpm error\r\nnpm error If you believe this might be a permissions issue, please double-check the\r\nnpm error permissions of the file and its containing directories, or try running\r\nnpm error the command again as root/Administrator.\r\nnpm error A complete log of this run can be found in: C:\\Users\\PRIYANSHU\\AppData\\Local\\npm-cache\\_logs\\2026-12-04T19_16_21_409Z-debug-0.log\r\n",
+    "assertions": [],
     "executions": [
       {
         "source": "setup[0]",
         "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
         "args": [
           "ci"
-        ],
-        "cwd": "E:\\Projects\\dossier",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32"
-      },
-      {
-        "source": "lint",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
-        "args": [
-          "run",
-          "lint"
-        ],
-        "cwd": "E:\\Projects\\dossier",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32"
-      },
-      {
-        "source": "tsc-no-emit",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npx.CMD",
-        "args": [
-          "tsc",
-          "--noEmit"
-        ],
-        "cwd": "E:\\Projects\\dossier",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32"
-      },
-      {
-        "source": "tests-pass",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
-        "args": [
-          "test"
-        ],
-        "cwd": "E:\\Projects\\dossier",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32"
-      },
-      {
-        "source": "production-build",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
-        "args": [
-          "run",
-          "build"
-        ],
-        "cwd": "E:\\Projects\\dossier",
-        "env": {},
-        "prependPath": [],
-        "platform": "win32"
-      },
-      {
-        "source": "home-route-serves",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
-        "args": [
-          "run",
-          "dev"
         ],
         "cwd": "E:\\Projects\\dossier",
         "env": {},

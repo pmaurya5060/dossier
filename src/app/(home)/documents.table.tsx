@@ -61,7 +61,11 @@ export const DocumentsTable=({documents, loadMore, status}:DocumentsTableProps)=
                     size="sm" 
                     onClick={()=>loadMore(5)} 
                     disabled={status!=="CanLoadMore"}>
-                        {status==="CanLoadMore"?"Load more":"End of results"}
+                        {status === "CanLoadMore"
+                            ? "Load more"
+                            : status === "LoadingMore"
+                              ? "Loading..."
+                              : "End of results"}
                 </Button>
             </div>
         </div>
