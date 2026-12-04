@@ -10,35 +10,49 @@ import {
   CarouselPrevious,
 } from "@/src/components/ui/carousel";
 import {templates} from "@/src/constants/templates";
+import type { DocumentTemplate } from "@/src/constants/templates";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 
 export const TemplatesGallery = () => {
-  // const isCreating=false; // Replace with your actual logic to determine if a document is created
-
   const router = useRouter();
   const create = useMutation(api.documents.create);
+  const creationInFlight = useRef(false);
   const [isCreating,setIsCreating] = useState(false);
   const [creationError, setCreationError] = useState(false);
-  const [failedTitle, setFailedTitle] = useState<string | null>(null);
+  const [failedSelection, setFailedSelection] = useState<{
+    template: DocumentTemplate;
+    creationKey: string;
+  } | null>(null);
 
-  const onTemplateClick = async (title:string) => {
+  const onTemplateClick = async (
+    template: DocumentTemplate,
+    creationKey = crypto.randomUUID(),
+  ) => {
+    if (creationInFlight.current) return;
+    creationInFlight.current = true;
     setIsCreating(true);
     setCreationError(false);
-    setFailedTitle(null);
+    setFailedSelection(null);
 
     let documentId: string;
     try {
-      documentId = await create({ title });
+      documentId = await create({
+        title: template.label,
+        content: template.content,
+        creationKey,
+      });
     } catch {
+      creationInFlight.current = false;
       setIsCreating(false);
       setCreationError(true);
-      setFailedTitle(title);
+      setFailedSelection({ template, creationKey });
       return;
     }
 
+    creationInFlight.current = false;
     setIsCreating(false);
     router.push(`/documents/${documentId}`);
   }
@@ -50,10 +64,15 @@ export const TemplatesGallery = () => {
         {creationError && (
           <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
             <span>Could not create the document. Your selection is ready to retry.</span>
-            {failedTitle && (
+            {failedSelection && (
               <button
                 type="button"
-                onClick={() => void onTemplateClick(failedTitle)}
+                onClick={() =>
+                  void onTemplateClick(
+                    failedSelection.template,
+                    failedSelection.creationKey,
+                  )
+                }
                 disabled={isCreating}
                 className="underline"
               >
@@ -76,7 +95,7 @@ export const TemplatesGallery = () => {
                   )}>
                     <button
                       disabled={isCreating}
-                      onClick={() => onTemplateClick(template.label)}
+                      onClick={() => void onTemplateClick(template)}
                       style={{
                         backgroundImage: `url(${template.imageUrl})`,
                         backgroundSize: "cover",

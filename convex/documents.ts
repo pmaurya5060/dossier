@@ -11,6 +11,7 @@ export const create = mutation({
   args: {
     title: v.optional(v.string()),
     content: v.optional(v.any()),
+    creationKey: v.optional(v.string()),
     // Kept to return an explicit error to older clients.
     initialContent: v.optional(v.string()),
   },
@@ -25,6 +26,15 @@ export const create = mutation({
       throw new ConvexError(
         "Legacy initialContent is not accepted; provide canonical TipTap JSON instead",
       );
+    }
+
+    if (
+      args.creationKey !== undefined &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        args.creationKey,
+      )
+    ) {
+      throw new ConvexError("Invalid document creation key");
     }
 
     const title = args.title === undefined
@@ -44,10 +54,24 @@ export const create = mutation({
       throw new ConvexError(content.error);
     }
 
+    const creationKey = args.creationKey?.toLowerCase();
+    if (creationKey) {
+      const existing = await ctx.db
+        .query("documents")
+        .withIndex("by_owner_creation_key", (q) =>
+          q.eq("ownerId", user.subject).eq("creationKey", creationKey),
+        )
+        .unique();
+      if (existing) {
+        return existing._id;
+      }
+    }
+
     return await ctx.db.insert("documents", {
       title: title.title,
       ownerId: user.subject,
       content: content.content,
+      ...(creationKey ? { creationKey } : {}),
     });
   },
 });

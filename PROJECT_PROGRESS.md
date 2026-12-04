@@ -39,7 +39,7 @@
 | P0-07 | Establish automated testing infrastructure | COMPLETE | P0-01 | `package.json`; `package-lock.json`; `src/constants/templates.test.ts` | `npm test`; lint/build/codegen | Vitest 3.2.4 is installed and one template infrastructure test passes. |
 | P0-02 | Secure document listing | COMPLETE | P0-01; P0-07 | `convex/documents.ts`; `convex/documents.test.ts` | `npm test`; `npm run lint`; `npx tsc --noEmit`; `npm run build` | Query requires authenticated identity and paginates through `by_owner_id`; organization ID grants no access. |
 | P0-03 | Secure get-by-ID | COMPLETE | P0-02; P0-07 | `convex/documents.ts`; `convex/documents.test.ts`; `src/app/documents/[documentid]/page.tsx`; `document-page-client.tsx` | Owner/missing/non-owner/unauthenticated/organization-ID/invalid-ID tests; lint/tsc/test/build | Returns `null` for missing or non-owner documents; editor renders only after authorized retrieval. |
-| P0-04 | Establish canonical TipTap JSON persistence | COMPLETE | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; legacy content is preserved and safely ignored by the editor; templates remain P1-02. |
+| P0-04 | Establish canonical TipTap JSON persistence | COMPLETE | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; legacy content is preserved and safely ignored by the editor; template JSON is implemented under P1-02. |
 | P0-05 | Implement autosave/save status | COMPLETE | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Debounce/serialization/failure/retry/hydration/reload tests; lint/tsc/test/build | 900ms debounce; serialized/coalesced writes; visible status and retry; manual Save shares the same pipeline. |
 | P0-06 | Connect editor title | COMPLETE | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization/validation/failure tests; lint/tsc/test/build | Displays the authorized document title and supports validated owner-only rename with inline failure handling. |
 
@@ -48,7 +48,7 @@
 | ID | Task | Status | Depends on | Primary files | Verification | Notes |
 |---|---|---|---|---|---|---|
 | P1-01 | Document search | COMPLETE | P0-02 | Search input/page/hook; `convex/documents.ts`; schema | Matching/partial/empty/owner/auth/pagination tests; lint/tsc/test/build | Nuqs-driven search is debounced; the existing search index provides case-insensitive prefix matching, filtered only by authenticated owner. |
-| P1-02 | Template initial content | NOT STARTED | P0-04; P0-07; P1-06 | Templates, template gallery, editor, Convex | Template creation/reload/validation tests | Convert templates to TipTap JSON and fix asset typo. |
+| P1-02 | Template initial content | COMPLETE | P0-04; P0-07; P1-06 | `src/constants/templates.ts`; template gallery; Convex create mutation/schema | Template content/create/reload/idempotency/asset tests; lint/tsc/test/build | Templates provide canonical TipTap JSON; retries reuse an owner-scoped creation key; asset typo fixed. |
 | P1-03 | Mutation/route error handling | COMPLETE | P0-02 through P0-06 | Home/editor/dialog components; Convex functions | Failure/retry/pending/input/auth/query tests; lint/tsc/test/build | Generic recoverable errors; dialogs stay open while pending; sensitive server details are not displayed. |
 | P1-04 | Complete menus/placeholders | NOT STARTED | P0-03 through P0-06 | Editor navbar/toolbar; home menu | Handler/manual UI tests | Remove or implement console-only controls. |
 | P1-05 | Real image storage | NOT STARTED | P0-04 | Editor/toolbar/navbar; Convex schema/functions; storage config | Upload/reload/invalid-file tests | Replace blob URLs. |
@@ -307,6 +307,26 @@ Completed on 2026-12-05:
 
 **P1-01 status: COMPLETE.**
 
+## P1-02 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- Added canonical TipTap JSON starters matching the seven existing template previews, including the blank document, proposals, business letter, resume, cover letter, and letter.
+- Template selection now sends its title and JSON content through the existing authenticated `documents.create` mutation, which applies the shared title/content validation.
+- Added an owner-scoped creation key and index. Retry attempts reuse the original key, so a committed creation whose response failed returns the original document ID instead of inserting a duplicate.
+- Corrected the “Buisness Letter” entry to “Business Letter” and `/business-letter.svg`; tests verify every template asset exists.
+- Added tests for valid template JSON, every template’s create-and-reload content, blank document behavior, invalid content rejection, unauthorized creation, and duplicate-safe retry.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 25 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 5 test files, 75 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+**P1-02 status: COMPLETE.**
+
 ## P1-03 actual implementation and verification
 
 Completed on 2026-12-05:
@@ -353,7 +373,7 @@ Completed on 2026-12-05:
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
-2. Templates and image storage remain unimplemented.
+2. Image storage remains unimplemented; P1-02 template content is complete.
 3. Existing non-blocking lint warnings remain.
 
 ## Change log
@@ -371,3 +391,4 @@ Completed on 2026-12-05:
 | 2026-12-05 | Completed P1-01: connected Nuqs search to debounced owner-filtered Convex full-text search, preserved pagination and clear behavior, added scoped query-error UI, and verified matching/security/pagination tests. | Copilot |
 | 2026-12-05 | Completed P1-03: added recoverable create/delete/rename/save/search and route-query error feedback, pending-dialog guards, safe retry paths, and mutation failure/retry tests. | Copilot |
 | 2026-12-05 | Completed P1-06: added shared server/client title and TipTap JSON validation, payload/depth/node limits, owner-preserving validation order, search-term bounds, and exact-boundary/malformed/authorization/autosave tests (65 tests pass). P0 progress status corrected to COMPLETE. | Copilot |
+| 2026-12-05 | Completed P1-02: supplied canonical TipTap content for all seven templates, persisted/reloaded it through the owner-only create mutation, added owner-scoped idempotent retry, corrected the business-letter asset path, and verified all requested checks (75 tests pass). | Copilot |

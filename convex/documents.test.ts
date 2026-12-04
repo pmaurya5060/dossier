@@ -9,6 +9,7 @@ import schema from "./schema";
 import { DocumentAutosave } from "../src/app/documents/[documentid]/document-autosave";
 import { saveDocumentTitle } from "../src/app/lib/document-title";
 import { MAX_DOCUMENT_CONTENT_BYTES } from "../src/app/lib/document-content";
+import { templates } from "../src/constants/templates";
 
 const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
 
@@ -356,6 +357,60 @@ describe("documents.getById", () => {
         extraCharacters;
       return tipTapDoc("a".repeat(textLength));
     };
+
+    it.each(templates)(
+      "creates and reloads the $id template content",
+      async (template) => {
+        const t = convexTest(schema, modules);
+        const index = templates.indexOf(template);
+        const documentId = await asUser(t, "user-a").mutation(
+          api.documents.create,
+          {
+            title: template.label,
+            content: template.content,
+            creationKey: `00000000-0000-4000-8000-${index
+              .toString(16)
+              .padStart(12, "0")}`,
+          },
+        );
+
+        const reloaded = await asUser(t, "user-a").query(
+          api.documents.getById,
+          { id: documentId },
+        );
+        expect(reloaded?.content).toEqual(template.content);
+      },
+    );
+
+    it("returns the original document ID when a template creation is retried", async () => {
+      const t = convexTest(schema, modules);
+      const template = templates.find(
+        (candidate) => candidate.id === "software-proposal",
+      );
+      if (!template) {
+        throw new Error("Software proposal template is missing");
+      }
+
+      const args = {
+        title: template.label,
+        content: template.content,
+        creationKey: "a1c9ed77-73f0-47a2-b12b-f0cb1114013d",
+      };
+      const alice = asUser(t, "user-a");
+      const firstId = await alice.mutation(api.documents.create, args);
+      const retryId = await alice.mutation(api.documents.create, args);
+      const bobId = await asUser(t, "user-b").mutation(
+        api.documents.create,
+        args,
+      );
+      const documents = await alice.query(api.documents.get, {
+        paginationOpts: pagination(10),
+      });
+
+      expect(retryId).toBe(firstId);
+      expect(bobId).not.toBe(firstId);
+      expect(documents.page).toHaveLength(1);
+    });
 
     it("creates a document with canonical TipTap JSON", async () => {
       const t = convexTest(schema, modules);
