@@ -154,6 +154,151 @@ describe("documents.getById", () => {
     });
   });
 
+  describe("TipTap JSON content", () => {
+    const tipTapDoc = (text: string) => ({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text }],
+        },
+      ],
+    });
+
+    it("creates a document with canonical TipTap JSON", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await asUser(t, "user-a").mutation(
+        api.documents.create,
+        {
+          title: "Alice document",
+          content: tipTapDoc("Created content"),
+        },
+      );
+
+      const document = await t.run((ctx) => ctx.db.get(documentId));
+      expect(document).toMatchObject({
+        title: "Alice document",
+        ownerId: "user-a",
+        content: tipTapDoc("Created content"),
+      });
+    });
+
+    it("rejects unauthenticated document creation", async () => {
+      const t = convexTest(schema, modules);
+
+      await expect(
+        t.mutation(api.documents.create, {
+          title: "Unauthenticated document",
+          content: tipTapDoc("Not allowed"),
+        }),
+      ).rejects.toThrow("Unauthorized");
+    });
+
+    it("updates and reloads canonical content for the owner", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Alice document",
+          ownerId: "user-a",
+          content: tipTapDoc("Before"),
+        }),
+      );
+
+      await asUser(t, "user-a").mutation(api.documents.updateContent, {
+        id: documentId,
+        content: tipTapDoc("After"),
+      });
+
+      const reloaded = await asUser(t, "user-a").query(
+        api.documents.getById,
+        { id: documentId },
+      );
+      expect(reloaded?.content).toEqual(tipTapDoc("After"));
+    });
+
+    it("denies content update to a non-owner", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Private document",
+          ownerId: "user-b",
+          content: tipTapDoc("Private"),
+        }),
+      );
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.updateContent, {
+          id: documentId,
+          content: tipTapDoc("Changed"),
+        }),
+      ).rejects.toThrow("Unauthorized");
+    });
+
+    it("rejects unauthenticated content updates", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Private document",
+          ownerId: "user-a",
+          content: tipTapDoc("Private"),
+        }),
+      );
+
+      await expect(
+        t.mutation(api.documents.updateContent, {
+          id: documentId,
+          content: tipTapDoc("Changed"),
+        }),
+      ).rejects.toThrow("Unauthorized");
+    });
+
+    it("handles documents with missing or legacy content safely", async () => {
+      const t = convexTest(schema, modules);
+      const missingId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Missing content",
+          ownerId: "user-a",
+        }),
+      );
+      const legacyId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Legacy content",
+          ownerId: "user-a",
+          initialContent: "<p>Legacy HTML</p>",
+        }),
+      );
+
+      const missing = await asUser(t, "user-a").query(
+        api.documents.getById,
+        { id: missingId },
+      );
+      const legacy = await asUser(t, "user-a").query(
+        api.documents.getById,
+        { id: legacyId },
+      );
+
+      expect(missing?.content).toBeUndefined();
+      expect(legacy?.initialContent).toBe("<p>Legacy HTML</p>");
+    });
+
+    it("rejects non-TipTap content payloads", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Alice document",
+          ownerId: "user-a",
+        }),
+      );
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.updateContent, {
+          id: documentId,
+          content: "<p>Not canonical JSON</p>",
+        }),
+      ).rejects.toThrow("Invalid TipTap document");
+    });
+  });
+
   it("does not return another user's document", async () => {
     const t = convexTest(schema, modules);
     const documentId = await t.run((ctx) =>

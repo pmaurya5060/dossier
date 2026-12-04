@@ -4,6 +4,8 @@ import { v } from "convex/values";
 export default defineSchema({
   documents: defineTable({
     title: v.string(),
+    content: v.optional(v.any()),
+    // Legacy compatibility only. New and updated documents use content.
     initialContent: v.optional(v.string()),
     ownerId: v.string(),
     roomId: v.optional(v.string()),

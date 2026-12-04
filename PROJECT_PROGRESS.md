@@ -25,8 +25,8 @@
 - Production-readiness estimate: approximately 15–20% — engineering estimate, not measured.
 - Known P0 baseline:
   - Document listing is owner-scoped in Convex (P0-02 complete).
-  - Editor route does not retrieve or authorize a document.
-  - Editor content is not persisted.
+  - Editor route retrieves and authorizes a document before mounting (P0-03 complete).
+  - Editor content is explicitly persisted through P0-04's owner-only save mutation (P0-05 autosave remains absent).
   - Autosave is absent.
   - Lint/build pass with existing non-blocking warnings.
   - Search is disconnected.
@@ -40,7 +40,7 @@
 | P0-07 | Establish automated testing infrastructure | COMPLETE | P0-01 | `package.json`; `package-lock.json`; `src/constants/templates.test.ts` | `npm test`; lint/build/codegen | Vitest 3.2.4 is installed and one template infrastructure test passes. |
 | P0-02 | Secure document listing | COMPLETE | P0-01; P0-07 | `convex/documents.ts`; `convex/documents.test.ts` | `npm test`; `npm run lint`; `npx tsc --noEmit`; `npm run build` | Query requires authenticated identity and paginates through `by_owner_id`; organization ID grants no access. |
 | P0-03 | Secure get-by-ID | COMPLETE | P0-02; P0-07 | `convex/documents.ts`; `convex/documents.test.ts`; `src/app/documents/[documentid]/page.tsx`; `document-page-client.tsx` | Owner/missing/non-owner/unauthenticated/organization-ID/invalid-ID tests; lint/tsc/test/build | Returns `null` for missing or non-owner documents; editor renders only after authorized retrieval. |
-| P0-04 | Establish canonical TipTap JSON persistence | NOT STARTED | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; templates are P1-02. |
+| P0-04 | Establish canonical TipTap JSON persistence | COMPLETE | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; legacy content is preserved and safely ignored by the editor; templates remain P1-02. |
 | P0-05 | Implement autosave/save status | NOT STARTED | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Revision/out-of-order/failure/retry/hydration/reload tests | Latest acknowledged content and retry behavior. |
 | P0-06 | Connect editor title | NOT STARTED | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization tests | Replace static Untitled label. |
 
@@ -224,13 +224,33 @@ Completed on 2026-12-04:
 
 **P0-03 status: COMPLETE.**
 
+## P0-04 actual implementation and verification
+
+Completed on 2026-12-04:
+
+- Added a canonical `content` field to the documents schema as optional TipTap JSON while retaining `initialContent` unchanged for legacy document compatibility.
+- Updated document creation to store a canonical blank TipTap document or the provided valid TipTap JSON; the deprecated `initialContent` creation argument is no longer persisted.
+- Added authenticated `documents.updateContent` mutation validation and owner enforcement with `ctx.auth.getUserIdentity()` and `document.ownerId`.
+- Updated the authorized document page to pass retrieved JSON into TipTap only after `getById` succeeds.
+- Added an explicit Save document menu action that calls the content mutation; no autosave or save-status behavior was added.
+- Added content creation, update/reload, owner retrieval, non-owner denial, unauthenticated access, legacy/missing-content, and invalid-payload tests.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; existing unused-code warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 2 test files, 19 tests passed (7 P0-04 content tests). |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+**P0-04 status: COMPLETE.**
+
 ## Current blockers
 
-1. P0-04: Canonical TipTap JSON persistence remains unimplemented.
-2. P0-05: Autosave remains unimplemented.
-3. Search remains disconnected.
-4. Team sharing is not implemented; `organizationId` alone grants no authorization.
-5. Existing non-blocking lint warnings remain.
+1. P0-05: Autosave remains unimplemented.
+2. Search remains disconnected.
+3. Team sharing is not implemented; `organizationId` alone grants no authorization.
+4. Existing non-blocking lint warnings remain.
 
 ## Change log
 
@@ -241,3 +261,4 @@ Completed on 2026-12-04:
 | 2026-12-04 | Completed P0-01 and P0-07. Fixed rename and carousel hook violations, added Vitest and an initial template test, and verified lint, TypeScript, tests, and production build. | Copilot |
 | 2026-12-04 | Completed P0-02: enforced authenticated owner filtering in the paginated Convex listing and added five Convex integration tests for owner isolation, unauthenticated access, organizationId non-authorization, empty lists, and pagination. All required checks passed. | Copilot |
 | 2026-12-04 | Completed P0-03: added authenticated owner-only get-by-ID, safe null behavior for missing/non-owner IDs, route query gating with loading/unavailable/error states, and six retrieval security tests. | Copilot |
+| 2026-12-04 | Completed P0-04: added canonical TipTap JSON content storage, explicit owner-only save mutation, authorized hydration, legacy/missing-content fallback, and content security tests. | Copilot |

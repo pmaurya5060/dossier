@@ -48,9 +48,13 @@ import {
 import { BsFilePdf } from "react-icons/bs";
 
 import { DocumentInput } from "./document-input"
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 
-export const Navbar = () => {
+export const Navbar = ({ documentId }: { documentId: string }) => {
     const { editor } = useEditorStore();
+    const updateContent = useMutation(api.documents.updateContent);
 
     const onDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -69,6 +73,14 @@ export const Navbar = () => {
         }),
         "document.json"
     );
+    };
+
+    const onSaveDocument = () => {
+      if (!editor) return;
+      void updateContent({
+        id: documentId as Id<"documents">,
+        content: editor.getJSON(),
+      });
     };
 
     const onSavePDF = () => {
@@ -182,9 +194,13 @@ export const Navbar = () => {
                                     </MenubarSubTrigger>
 
                                     <MenubarSubContent>
+                                    <MenubarItem onClick={onSaveDocument}>
+                                        <FileJsonIcon className="size-4 mr-2" />
+                                        Save document
+                                    </MenubarItem>
                                     <MenubarItem onClick={onSaveJSON}>
                                         <FileJsonIcon className="size-4 mr-2" />
-                                        JSON
+                                        Download JSON
                                     </MenubarItem>
 
                                     <MenubarItem onClick={onSavePDF}>

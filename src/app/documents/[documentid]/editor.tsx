@@ -17,13 +17,35 @@ import { Ruler } from './ruler';
 import { useEditorStore } from '@/store/use-editor-store';
 import { FontSizeExtension } from '@/src/extensions/font-size';
 import { LineHeightExtension } from '@/src/extensions/line-height';
+import type { JSONContent } from '@tiptap/core';
 
-export const Editor=()=>{
+interface EditorProps {
+  initialContent: unknown;
+}
+
+const normalizeTipTapDoc = (content: unknown): JSONContent => {
+  if (
+    content &&
+    typeof content === "object" &&
+    !Array.isArray(content) &&
+    (content as Record<string, unknown>).type === "doc"
+  ) {
+    return content as JSONContent;
+  }
+
+  return {
+    type: "doc",
+    content: [{ type: "paragraph" }],
+  };
+};
+
+export const Editor=({ initialContent }: EditorProps)=>{
 
   const {setEditor}=useEditorStore();
 
 
   const editor=useEditor({
+    content: normalizeTipTapDoc(initialContent),
     onCreate({editor}){
       setEditor(editor);
     },

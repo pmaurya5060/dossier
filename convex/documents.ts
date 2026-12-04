@@ -2,9 +2,29 @@ import { mutation, query } from "./_generated/server";
 import { ConvexError,v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 
+const isTipTapDoc = (value: unknown): value is Record<string, unknown> => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  return candidate.type === "doc" &&
+    (candidate.content === undefined ||
+      (Array.isArray(candidate.content) &&
+        candidate.content.every(
+          (node) =>
+            node !== null &&
+            typeof node === "object" &&
+            !Array.isArray(node) &&
+            typeof (node as Record<string, unknown>).type === "string",
+        )));
+};
+
 export const create = mutation({
   args: {
     title: v.optional(v.string()),
+    content: v.optional(v.any()),
+    // Deprecated compatibility argument; ignored so new documents use only canonical JSON.
     initialContent: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -17,7 +37,9 @@ export const create = mutation({
     return await ctx.db.insert("documents", {
       title: args.title ?? "Untitled document",
       ownerId: user.subject,
-      initialContent: args.initialContent,
+      content: isTipTapDoc(args.content)
+        ? args.content
+        : { type: "doc", content: [{ type: "paragraph" }] },
     });
   },
 });
@@ -105,3 +127,31 @@ export const updateById=mutation({
 
   }
 })
+
+export const updateContent = mutation({
+  args: {
+    id: v.id("documents"),
+    content: v.any(),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    if (!isTipTapDoc(args.content)) {
+      throw new ConvexError("Invalid TipTap document");
+    }
+
+    const document = await ctx.db.get(args.id);
+    if (!document) {
+      throw new ConvexError("Document not found");
+    }
+
+    if (document.ownerId !== user.subject) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    await ctx.db.patch(args.id, { content: args.content });
+  },
+});

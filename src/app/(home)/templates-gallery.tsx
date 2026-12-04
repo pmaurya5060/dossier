@@ -1,7 +1,6 @@
 "use client";
 
 import { api } from "@/convex/_generated/api";
-import { create } from "@/convex/documents";
 import {cn} from "@/src/app/lib/utils";
 import {
   Carousel,
@@ -23,9 +22,9 @@ export const TemplatesGallery = () => {
   const create = useMutation(api.documents.create);
   const [isCreating,setIsCreating] = useState(false);
 
-  const onTemplateClick = async (title:string, initialContent:string) => {
+  const onTemplateClick = async (title:string) => {
     setIsCreating(true);
-    create({title,initialContent})
+    create({ title })
       .then((documentId) => {
         router.push(`/documents/${documentId}`);
       })
@@ -52,7 +51,7 @@ export const TemplatesGallery = () => {
                   )}>
                     <button
                       disabled={isCreating}
-                      onClick={() => onTemplateClick(template.label, "")}
+                      onClick={() => onTemplateClick(template.label)}
                       style={{
                         backgroundImage: `url(${template.imageUrl})`,
                         backgroundSize: "cover",
