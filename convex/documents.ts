@@ -39,6 +39,25 @@ export const get = query({
   },
 });
 
+export const getById = query({
+  args: {id: v.id("documents")},
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const document = await ctx.db.get(args.id);
+
+    if (!document || document.ownerId !== user.subject) {
+      return null;
+    }
+
+    return document;
+  },
+});
+
 export const removeById=mutation({
   args:{id: v.id("documents")},
   handler:async(ctx,args)=>{

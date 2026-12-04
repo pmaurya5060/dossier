@@ -4,6 +4,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
@@ -129,5 +130,102 @@ describe("documents.get", () => {
     expect(firstPage.isDone).toBe(false);
     expect(secondPage.isDone).toBe(false);
     expect(thirdPage.isDone).toBe(true);
+  });
+});
+
+describe("documents.getById", () => {
+  it("allows the owner to retrieve their document", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Alice document",
+        ownerId: "user-a",
+      }),
+    );
+
+    const result = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+
+    expect(result).toMatchObject({
+      _id: documentId,
+      title: "Alice document",
+      ownerId: "user-a",
+    });
+  });
+
+  it("does not return another user's document", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Private document",
+        ownerId: "user-b",
+      }),
+    );
+
+    const result = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("rejects unauthenticated retrieval", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Private document",
+        ownerId: "user-a",
+      }),
+    );
+
+    await expect(
+      t.query(api.documents.getById, { id: documentId }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("returns null for a missing document", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run(async (ctx) => {
+      const id = await ctx.db.insert("documents", {
+        title: "Deleted document",
+        ownerId: "user-a",
+      });
+      await ctx.db.delete(id);
+      return id;
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("does not grant access to organization-tagged documents", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Organization document",
+        ownerId: "user-b",
+        organizationId: "org-a",
+      }),
+    );
+
+    const result = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("rejects invalid document IDs without returning document data", async () => {
+    const t = convexTest(schema, modules);
+
+    await expect(
+      asUser(t, "user-a").query(api.documents.getById, {
+        id: "invalid-id" as Id<"documents">,
+      }),
+    ).rejects.toThrow();
   });
 });

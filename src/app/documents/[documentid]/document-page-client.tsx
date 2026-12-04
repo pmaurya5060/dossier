@@ -1,0 +1,101 @@
+"use client";
+
+import { Component, type ReactNode } from "react";
+import Link from "next/link";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { FullscreenLoader } from "@/src/components/fullscreen-loader";
+import { Editor } from "./editor";
+import { Navbar } from "./navbar";
+import { Toolbar } from "./toolbar";
+
+interface DocumentPageClientProps {
+  documentId: string;
+}
+
+interface QueryErrorBoundaryState {
+  hasError: boolean;
+}
+
+class QueryErrorBoundary extends Component<
+  { children: ReactNode },
+  QueryErrorBoundaryState
+> {
+  state: QueryErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): QueryErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <DocumentMessage
+          title="Unable to open document"
+          message="The document ID may be invalid, or the document could not be loaded."
+        />
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+export const DocumentPageClient = ({
+  documentId,
+}: DocumentPageClientProps) => (
+  <QueryErrorBoundary key={documentId}>
+    <AuthorizedDocumentPage documentId={documentId} />
+  </QueryErrorBoundary>
+);
+
+const AuthorizedDocumentPage = ({ documentId }: DocumentPageClientProps) => {
+  const document = useQuery(api.documents.getById, {
+    id: documentId as Id<"documents">,
+  });
+
+  if (document === undefined) {
+    return <FullscreenLoader label="Loading document..." />;
+  }
+
+  if (document === null) {
+    return (
+      <DocumentMessage
+        title="Document unavailable"
+        message="This document does not exist or you do not have permission to access it."
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f1f3f4]">
+      <div className="fixed top-0 left-0 right-0 z-10 flex h-28 flex-col gap-y-2 bg-[#FAFBFD] px-4 py-2 print:hidden">
+        <Navbar />
+        <Toolbar />
+      </div>
+
+      <div className="py-28.5 print:py-0">
+        <Editor />
+      </div>
+    </div>
+  );
+};
+
+const DocumentMessage = ({
+  title,
+  message,
+}: {
+  title: string;
+  message: string;
+}) => (
+  <main className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
+    <h1 className="text-xl font-semibold">{title}</h1>
+    <p role="status" className="text-sm text-muted-foreground">
+      {message}
+    </p>
+    <Link href="/" className="text-sm text-blue-600 underline">
+      Return to documents
+    </Link>
+  </main>
+);

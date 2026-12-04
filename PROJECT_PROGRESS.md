@@ -39,7 +39,7 @@
 | P0-01 | Restore lint/build baseline | COMPLETE | None | `src/components/rename-dialog.tsx`; `src/components/ui/carousel.tsx` | `npm run lint`; `npx tsc --noEmit`; `npm run build` | Fixed set-state-in-effect violations. Both lint and build now pass; lint has warnings only. |
 | P0-07 | Establish automated testing infrastructure | COMPLETE | P0-01 | `package.json`; `package-lock.json`; `src/constants/templates.test.ts` | `npm test`; lint/build/codegen | Vitest 3.2.4 is installed and one template infrastructure test passes. |
 | P0-02 | Secure document listing | COMPLETE | P0-01; P0-07 | `convex/documents.ts`; `convex/documents.test.ts` | `npm test`; `npm run lint`; `npx tsc --noEmit`; `npm run build` | Query requires authenticated identity and paginates through `by_owner_id`; organization ID grants no access. |
-| P0-03 | Secure get-by-ID | NOT STARTED | P0-02; P0-07 | `convex/documents.ts`; editor route/page/editor | Owned/missing/non-owner/unauthenticated/organization-ID-only tests; lint/build | MVP owner-only access; tests accompany implementation. |
+| P0-03 | Secure get-by-ID | COMPLETE | P0-02; P0-07 | `convex/documents.ts`; `convex/documents.test.ts`; `src/app/documents/[documentid]/page.tsx`; `document-page-client.tsx` | Owner/missing/non-owner/unauthenticated/organization-ID/invalid-ID tests; lint/tsc/test/build | Returns `null` for missing or non-owner documents; editor renders only after authorized retrieval. |
 | P0-04 | Establish canonical TipTap JSON persistence | NOT STARTED | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; templates are P1-02. |
 | P0-05 | Implement autosave/save status | NOT STARTED | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Revision/out-of-order/failure/retry/hydration/reload tests | Latest acknowledged content and retry behavior. |
 | P0-06 | Connect editor title | NOT STARTED | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization tests | Replace static Untitled label. |
@@ -202,14 +202,35 @@ Completed on 2026-12-04:
 
 **P0-02 status: COMPLETE.** Authorization is enforced by the Convex query, and all required security, empty-list, and pagination tests pass.
 
+## P0-03 actual implementation and verification
+
+Completed on 2026-12-04:
+
+- Added `documents.getById`, which authenticates through `ctx.auth.getUserIdentity()` and derives ownership from `user.subject`.
+- The query returns the document only to its owner. Missing and non-owner IDs both return `null`, avoiding a document-existence oracle. `organizationId` is not considered.
+- Convex's `v.id("documents")` argument validator rejects invalid IDs before the handler returns any document data.
+- The editor route now passes its route ID into a client query gate. It renders a loader while fetching, a generic unavailable state for missing/unauthorized documents, and a generic error state for invalid IDs/query failures.
+- `Navbar`, `Toolbar`, and `Editor` are not mounted until the query returns an authorized document.
+- Added six `getById` tests: owner retrieval, non-owner denial, unauthenticated rejection, missing document, organization-tagged non-owner, and invalid ID.
+- No schema changes, persistence, autosave, or sharing were added.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; existing unused-code warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 2 test files, 12 tests passed (6 retrieval tests). |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+**P0-03 status: COMPLETE.**
+
 ## Current blockers
 
-1. P0-03: Document-by-ID retrieval and route authorization remain unimplemented.
-2. P0-04: Canonical TipTap JSON persistence remains unimplemented.
-3. P0-05: Autosave remains unimplemented.
-4. Search remains disconnected.
-5. Team sharing is not implemented; `organizationId` alone grants no authorization.
-6. Existing non-blocking lint warnings remain.
+1. P0-04: Canonical TipTap JSON persistence remains unimplemented.
+2. P0-05: Autosave remains unimplemented.
+3. Search remains disconnected.
+4. Team sharing is not implemented; `organizationId` alone grants no authorization.
+5. Existing non-blocking lint warnings remain.
 
 ## Change log
 
@@ -219,3 +240,4 @@ Completed on 2026-12-04:
 | 2026-12-04 | Moved P0-07 into the P0 foundation after P0-01; renamed it to automated testing infrastructure; added concurrent P0 authorization tests and strengthened autosave ordering/revision requirements. Removed template responsibilities from P0-04 and kept template implementation in P1-02. | Copilot |
 | 2026-12-04 | Completed P0-01 and P0-07. Fixed rename and carousel hook violations, added Vitest and an initial template test, and verified lint, TypeScript, tests, and production build. | Copilot |
 | 2026-12-04 | Completed P0-02: enforced authenticated owner filtering in the paginated Convex listing and added five Convex integration tests for owner isolation, unauthenticated access, organizationId non-authorization, empty lists, and pagination. All required checks passed. | Copilot |
+| 2026-12-04 | Completed P0-03: added authenticated owner-only get-by-ID, safe null behavior for missing/non-owner IDs, route query gating with loading/unavailable/error states, and six retrieval security tests. | Copilot |
