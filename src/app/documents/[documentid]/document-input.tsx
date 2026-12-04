@@ -1,13 +1,23 @@
 import { useEditorStore } from "@/store/use-editor-store";
 
-export const DocumentInput = () => {
+interface DocumentInputProps {
+  title: string;
+  onRename: () => void;
+}
+
+export const DocumentInput = ({ title, onRename }: DocumentInputProps) => {
   const { saveStatus, saveNow } = useEditorStore();
 
   return (
     <div className="flex gap-4">
-      <span className="text-lg px-1.5 cursor-pointer truncate">
-        Untitled Document
-      </span>
+      <button
+        type="button"
+        onClick={onRename}
+        className="max-w-80 truncate text-left text-lg px-1.5"
+        aria-label={`Rename ${title}`}
+      >
+        {title}
+      </button>
       <span role="status" aria-live="polite" className="self-center text-xs text-muted-foreground">
         {saveStatus}
       </span>

@@ -1,7 +1,7 @@
 # PROJECT_PROGRESS
 
 **Project:** Dossier  
-**Last updated:** 2026-12-04  
+**Last updated:** 2026-12-05
 **Overall status:** Batch 1 verified; P0 implementation continues
 
 | Priority | Status |
@@ -41,7 +41,7 @@
 | P0-03 | Secure get-by-ID | COMPLETE | P0-02; P0-07 | `convex/documents.ts`; `convex/documents.test.ts`; `src/app/documents/[documentid]/page.tsx`; `document-page-client.tsx` | Owner/missing/non-owner/unauthenticated/organization-ID/invalid-ID tests; lint/tsc/test/build | Returns `null` for missing or non-owner documents; editor renders only after authorized retrieval. |
 | P0-04 | Establish canonical TipTap JSON persistence | COMPLETE | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; legacy content is preserved and safely ignored by the editor; templates remain P1-02. |
 | P0-05 | Implement autosave/save status | COMPLETE | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Debounce/serialization/failure/retry/hydration/reload tests; lint/tsc/test/build | 900ms debounce; serialized/coalesced writes; visible status and retry; manual Save shares the same pipeline. |
-| P0-06 | Connect editor title | NOT STARTED | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization tests | Replace static Untitled label. |
+| P0-06 | Connect editor title | COMPLETE | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization/validation/failure tests; lint/tsc/test/build | Displays the authorized document title and supports validated owner-only rename with inline failure handling. |
 
 ## P1 tasks
 
@@ -266,6 +266,26 @@ Completed on 2026-12-04:
 
 **P0-05 status: COMPLETE.**
 
+## P0-06 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- The editor page passes the authorized document title into the navbar, and the document input displays it instead of a hardcoded placeholder.
+- The displayed title opens the rename dialog; the navbar Rename menu item uses the same dialog.
+- Reused the authenticated owner-only `updateById` mutation, adding server-side trimming and rejection of empty, over-120-character, and control-character titles. Document creation applies the same validation when a title is supplied.
+- The rename dialog preserves entered text on validation or mutation failure, displays an error, prevents closing while a request is pending, and updates the header immediately on success.
+- Added mutation and helper tests for title retrieval, trimmed rename/reload, non-owner and unauthenticated denial, invalid input, and failed rename input preservation.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 25 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 3 test files, 34 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+**P0-06 status: COMPLETE.**
+
 ## Current blockers
 
 1. Search remains disconnected.
@@ -283,3 +303,4 @@ Completed on 2026-12-04:
 | 2026-12-04 | Completed P0-03: added authenticated owner-only get-by-ID, safe null behavior for missing/non-owner IDs, route query gating with loading/unavailable/error states, and six retrieval security tests. | Copilot |
 | 2026-12-04 | Completed P0-04: added canonical TipTap JSON content storage, explicit owner-only save mutation, authorized hydration, legacy/missing-content fallback, and content security tests. | Copilot |
 | 2026-12-04 | Completed P0-05: added debounced serialized autosave, status/retry UI, shared manual-save pipeline, unmount flush, and autosave/reload tests. All requested verification and standalone runtime validation passed. | Copilot |
+| 2026-12-05 | Completed P0-06: connected authorized document titles to the editor navbar, added validated owner-only rename with pending/failure handling, and verified title authorization, validation, and reload behavior. | Copilot |

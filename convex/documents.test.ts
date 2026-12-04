@@ -7,6 +7,7 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { DocumentAutosave } from "../src/app/documents/[documentid]/document-autosave";
+import { saveDocumentTitle } from "../src/app/lib/document-title";
 
 const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
 
@@ -403,5 +404,86 @@ describe("documents.getById", () => {
         id: "invalid-id" as Id<"documents">,
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe("documents.updateById", () => {
+  const createDocument = (t: ReturnType<typeof convexTest>) =>
+    t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Original title",
+        ownerId: "user-a",
+      }),
+    );
+
+  it("allows the owner to rename and reloads the trimmed title", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+
+    await asUser(t, "user-a").mutation(api.documents.updateById, {
+      id: documentId,
+      title: "  Project brief  ",
+    });
+
+    const reloaded = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+    expect(reloaded?.title).toBe("Project brief");
+  });
+
+  it("denies rename attempts by non-owners", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+
+    await expect(
+      asUser(t, "user-b").mutation(api.documents.updateById, {
+        id: documentId,
+        title: "Changed title",
+      }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects unauthenticated rename attempts", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+
+    await expect(
+      t.mutation(api.documents.updateById, {
+        id: documentId,
+        title: "Changed title",
+      }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it.each([
+    ["empty", "   "],
+    ["too long", "a".repeat(121)],
+    ["control characters", "line\nbreak"],
+  ])("rejects %s titles", async (_description, title) => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+
+    await expect(
+      asUser(t, "user-a").mutation(api.documents.updateById, {
+        id: documentId,
+        title,
+      }),
+    ).rejects.toThrow();
+
+    const unchanged = await t.run((ctx) => ctx.db.get(documentId));
+    expect(unchanged?.title).toBe("Original title");
+  });
+});
+
+describe("saveDocumentTitle", () => {
+  it("keeps failed rename input available for retry", async () => {
+    const enteredTitle = "Important document";
+    const save = vi.fn().mockRejectedValue(new Error("network failure"));
+
+    const result = await saveDocumentTitle(enteredTitle, save);
+
+    expect(result).toMatchObject({ valid: false });
+    expect(enteredTitle).toBe("Important document");
+    expect(save).toHaveBeenCalledWith(enteredTitle);
   });
 });

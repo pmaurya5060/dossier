@@ -1,8 +1,11 @@
 "use client"
 
+import { useState } from "react";
 import Link from "next/link" 
 import Image from "next/image"
 import { useEditorStore } from "@/store/use-editor-store";
+import type { Id } from "@/convex/_generated/dataModel";
+import { RenameDialog } from "@/src/components/rename-dialog";
 import {
     Menubar,
     MenubarContent,
@@ -49,8 +52,15 @@ import { BsFilePdf } from "react-icons/bs";
 
 import { DocumentInput } from "./document-input"
 
-export const Navbar = () => {
+interface NavbarProps {
+  documentId: Id<"documents">;
+  title: string;
+}
+
+export const Navbar = ({ documentId, title }: NavbarProps) => {
     const { editor, saveNow } = useEditorStore();
+    const [documentTitle, setDocumentTitle] = useState(title);
+    const [renameOpen, setRenameOpen] = useState(false);
 
     const onDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -166,6 +176,7 @@ export const Navbar = () => {
   };
 
   return (
+    <>
     <nav className="flex items-center justify-between">
         <div className="flex gap-2 items-center">
             <Link href="/">
@@ -173,7 +184,10 @@ export const Navbar = () => {
             </Link>
             <div className="flex flex-col">
                 {/*Document title*/}
-                <DocumentInput />
+                <DocumentInput
+                    title={documentTitle}
+                    onRename={() => setRenameOpen(true)}
+                />
                 {/*MenuBar*/}
                 <div className="flex">
                     <Menubar className="border-none bg-transparent shadow-none h-auto p-0">
@@ -215,7 +229,7 @@ export const Navbar = () => {
 
                                 <MenubarSeparator />
 
-                                <MenubarItem>
+                                <MenubarItem onSelect={() => setRenameOpen(true)}>
                                     <FilePenIcon className="size-4 mr-2" />
                                     Rename
                                 </MenubarItem>
@@ -451,5 +465,13 @@ export const Navbar = () => {
             </div>
         </div>
     </nav>
+    <RenameDialog
+      documentId={documentId}
+      initialTitle={documentTitle}
+      open={renameOpen}
+      onOpenChange={setRenameOpen}
+      onSuccess={setDocumentTitle}
+    />
+    </>
   )
 }

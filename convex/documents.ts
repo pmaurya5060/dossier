@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { ConvexError,v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { validateDocumentTitle } from "../src/app/lib/document-title";
 
 const isTipTapDoc = (value: unknown): value is Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -34,8 +35,15 @@ export const create = mutation({
       throw new ConvexError("Unauthorized");
     }
 
+    const title = args.title === undefined
+      ? { valid: true as const, title: "Untitled document" }
+      : validateDocumentTitle(args.title);
+    if (!title.valid) {
+      throw new ConvexError(title.error);
+    }
+
     return await ctx.db.insert("documents", {
-      title: args.title ?? "Untitled document",
+      title: title.title,
       ownerId: user.subject,
       content: isTipTapDoc(args.content)
         ? args.content
@@ -123,7 +131,12 @@ export const updateById=mutation({
       throw new ConvexError("Unauthorized");
     }
 
-    return await ctx.db.patch(args.id,{title:args.title});
+    const title = validateDocumentTitle(args.title);
+    if (!title.valid) {
+      throw new ConvexError(title.error);
+    }
+
+    return await ctx.db.patch(args.id,{title:title.title});
 
   }
 })
