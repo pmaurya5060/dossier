@@ -18,8 +18,14 @@ import { useEditorStore } from '@/store/use-editor-store';
 import { FontSizeExtension } from '@/src/extensions/font-size';
 import { LineHeightExtension } from '@/src/extensions/line-height';
 import type { JSONContent } from '@tiptap/core';
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { useEffect, useState } from "react";
+import { DocumentAutosave } from "./document-autosave";
 
 interface EditorProps {
+  documentId: string;
   initialContent: unknown;
 }
 
@@ -39,10 +45,34 @@ const normalizeTipTapDoc = (content: unknown): JSONContent => {
   };
 };
 
-export const Editor=({ initialContent }: EditorProps)=>{
+export const Editor=({ documentId, initialContent }: EditorProps)=>{
 
-  const {setEditor}=useEditorStore();
+  const {setEditor, setSaveNow, setSaveStatus}=useEditorStore();
+  const updateContent = useMutation(api.documents.updateContent);
+  const [autosave] = useState(
+    () =>
+      new DocumentAutosave({
+      initialContent: normalizeTipTapDoc(initialContent),
+      save: (content) =>
+        updateContent({
+          id: documentId as Id<"documents">,
+          content,
+        }),
+      onStatusChange: setSaveStatus,
+      }),
+  );
 
+  useEffect(() => {
+    autosave.activate();
+    setSaveStatus("Saved");
+    const saveNow = () => autosave.saveNow();
+    setSaveNow(saveNow);
+
+    return () => {
+      setSaveNow(null);
+      autosave.dispose();
+    };
+  }, [autosave, setSaveNow, setSaveStatus]);
 
   const editor=useEditor({
     content: normalizeTipTapDoc(initialContent),
@@ -54,6 +84,7 @@ export const Editor=({ initialContent }: EditorProps)=>{
     },
     onUpdate({editor}){
       setEditor(editor);
+      autosave.update(editor.getJSON());
     },
     onTransaction({editor}){
       setEditor(editor);

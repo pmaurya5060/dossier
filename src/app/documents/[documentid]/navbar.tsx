@@ -48,13 +48,9 @@ import {
 import { BsFilePdf } from "react-icons/bs";
 
 import { DocumentInput } from "./document-input"
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 
-export const Navbar = ({ documentId }: { documentId: string }) => {
-    const { editor } = useEditorStore();
-    const updateContent = useMutation(api.documents.updateContent);
+export const Navbar = () => {
+    const { editor, saveNow } = useEditorStore();
 
     const onDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -76,11 +72,8 @@ export const Navbar = ({ documentId }: { documentId: string }) => {
     };
 
     const onSaveDocument = () => {
-      if (!editor) return;
-      void updateContent({
-        id: documentId as Id<"documents">,
-        content: editor.getJSON(),
-      });
+      if (!editor || !saveNow) return;
+      void saveNow();
     };
 
     const onSavePDF = () => {

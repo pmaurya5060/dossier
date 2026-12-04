@@ -71,12 +71,16 @@ const AuthorizedDocumentPage = ({ documentId }: DocumentPageClientProps) => {
   return (
     <div className="min-h-screen bg-[#f1f3f4]">
       <div className="fixed top-0 left-0 right-0 z-10 flex h-28 flex-col gap-y-2 bg-[#FAFBFD] px-4 py-2 print:hidden">
-        <Navbar documentId={documentId} />
+        <Navbar />
         <Toolbar />
       </div>
 
       <div className="py-28.5 print:py-0">
-        <Editor initialContent={document.content} />
+        <Editor
+          key={documentId}
+          documentId={documentId}
+          initialContent={document.content}
+        />
       </div>
     </div>
   );

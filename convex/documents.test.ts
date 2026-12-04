@@ -2,10 +2,11 @@
 // @vitest-environment edge-runtime
 
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
+import { DocumentAutosave } from "../src/app/documents/[documentid]/document-autosave";
 
 const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
 
@@ -214,6 +215,36 @@ describe("documents.getById", () => {
         { id: documentId },
       );
       expect(reloaded?.content).toEqual(tipTapDoc("After"));
+    });
+
+    it("reloads the latest content persisted by the autosave pipeline", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Alice document",
+          ownerId: "user-a",
+          content: tipTapDoc("Initial"),
+        }),
+      );
+      const alice = asUser(t, "user-a");
+      const autosave = new DocumentAutosave({
+        initialContent: tipTapDoc("Initial"),
+        save: (content) =>
+          alice.mutation(api.documents.updateContent, {
+            id: documentId,
+            content,
+          }),
+        onStatusChange: vi.fn(),
+      });
+
+      autosave.update(tipTapDoc("Intermediate"));
+      autosave.update(tipTapDoc("Latest saved content"));
+      await autosave.saveNow();
+
+      const reloaded = await alice.query(api.documents.getById, {
+        id: documentId,
+      });
+      expect(reloaded?.content).toEqual(tipTapDoc("Latest saved content"));
     });
 
     it("denies content update to a non-owner", async () => {

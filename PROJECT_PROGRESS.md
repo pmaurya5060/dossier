@@ -26,8 +26,7 @@
 - Known P0 baseline:
   - Document listing is owner-scoped in Convex (P0-02 complete).
   - Editor route retrieves and authorizes a document before mounting (P0-03 complete).
-  - Editor content is explicitly persisted through P0-04's owner-only save mutation (P0-05 autosave remains absent).
-  - Autosave is absent.
+  - Editor content is autosaved through a serialized, debounced owner-only save pipeline (P0-05 complete).
   - Lint/build pass with existing non-blocking warnings.
   - Search is disconnected.
   - Team sharing is absent; `organizationId` alone grants no authorization.
@@ -41,7 +40,7 @@
 | P0-02 | Secure document listing | COMPLETE | P0-01; P0-07 | `convex/documents.ts`; `convex/documents.test.ts` | `npm test`; `npm run lint`; `npx tsc --noEmit`; `npm run build` | Query requires authenticated identity and paginates through `by_owner_id`; organization ID grants no access. |
 | P0-03 | Secure get-by-ID | COMPLETE | P0-02; P0-07 | `convex/documents.ts`; `convex/documents.test.ts`; `src/app/documents/[documentid]/page.tsx`; `document-page-client.tsx` | Owner/missing/non-owner/unauthenticated/organization-ID/invalid-ID tests; lint/tsc/test/build | Returns `null` for missing or non-owner documents; editor renders only after authorized retrieval. |
 | P0-04 | Establish canonical TipTap JSON persistence | COMPLETE | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; legacy content is preserved and safely ignored by the editor; templates remain P1-02. |
-| P0-05 | Implement autosave/save status | NOT STARTED | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Revision/out-of-order/failure/retry/hydration/reload tests | Latest acknowledged content and retry behavior. |
+| P0-05 | Implement autosave/save status | COMPLETE | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Debounce/serialization/failure/retry/hydration/reload tests; lint/tsc/test/build | 900ms debounce; serialized/coalesced writes; visible status and retry; manual Save shares the same pipeline. |
 | P0-06 | Connect editor title | NOT STARTED | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization tests | Replace static Untitled label. |
 
 ## P1 tasks
@@ -245,12 +244,33 @@ Completed on 2026-12-04:
 
 **P0-04 status: COMPLETE.**
 
+## P0-05 actual implementation and verification
+
+Completed on 2026-12-04:
+
+- Added a 900ms debounced autosave controller that compares canonical JSON to avoid unchanged writes.
+- Serialized mutation requests and coalesced edits made in flight so the latest content is persisted after the active request.
+- Preserved failed content, exposed `Save failed` with a retry action, and used the same controller for manual Save.
+- Prevented hydration saves by seeding the controller with the loaded document JSON; pending content is flushed on editor unmount/document switch.
+- Kept Convex ownership validation unchanged.
+- Added focused tests for debounce, hydration, coalescing, in-flight ordering, failure/retry, manual Save, unmount flush, and reload of latest content.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 25 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 3 test files, 27 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+| Standalone runtime validation | PASS — lint, TypeScript, tests (27/27), build, and home-route HTTP probe. |
+
+**P0-05 status: COMPLETE.**
+
 ## Current blockers
 
-1. P0-05: Autosave remains unimplemented.
-2. Search remains disconnected.
-3. Team sharing is not implemented; `organizationId` alone grants no authorization.
-4. Existing non-blocking lint warnings remain.
+1. Search remains disconnected.
+2. Team sharing is not implemented; `organizationId` alone grants no authorization.
+3. Existing non-blocking lint warnings remain.
 
 ## Change log
 
@@ -262,3 +282,4 @@ Completed on 2026-12-04:
 | 2026-12-04 | Completed P0-02: enforced authenticated owner filtering in the paginated Convex listing and added five Convex integration tests for owner isolation, unauthenticated access, organizationId non-authorization, empty lists, and pagination. All required checks passed. | Copilot |
 | 2026-12-04 | Completed P0-03: added authenticated owner-only get-by-ID, safe null behavior for missing/non-owner IDs, route query gating with loading/unavailable/error states, and six retrieval security tests. | Copilot |
 | 2026-12-04 | Completed P0-04: added canonical TipTap JSON content storage, explicit owner-only save mutation, authorized hydration, legacy/missing-content fallback, and content security tests. | Copilot |
+| 2026-12-04 | Completed P0-05: added debounced serialized autosave, status/retry UI, shared manual-save pipeline, unmount flush, and autosave/reload tests. All requested verification and standalone runtime validation passed. | Copilot |
