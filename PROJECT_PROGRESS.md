@@ -2,11 +2,11 @@
 
 **Project:** Dossier  
 **Last updated:** 2026-12-05
-**Overall status:** Batch 1 verified; P0 implementation continues
+**Overall status:** P0 complete; P1 implementation continues
 
 | Priority | Status |
 |---|---|
-| P0 | IN PROGRESS |
+| P0 | COMPLETE |
 | P1 | IN PROGRESS |
 | P2 | NOT STARTED |
 | P3 | NOT STARTED |
@@ -52,7 +52,7 @@
 | P1-03 | Mutation/route error handling | COMPLETE | P0-02 through P0-06 | Home/editor/dialog components; Convex functions | Failure/retry/pending/input/auth/query tests; lint/tsc/test/build | Generic recoverable errors; dialogs stay open while pending; sensitive server details are not displayed. |
 | P1-04 | Complete menus/placeholders | NOT STARTED | P0-03 through P0-06 | Editor navbar/toolbar; home menu | Handler/manual UI tests | Remove or implement console-only controls. |
 | P1-05 | Real image storage | NOT STARTED | P0-04 | Editor/toolbar/navbar; Convex schema/functions; storage config | Upload/reload/invalid-file tests | Replace blob URLs. |
-| P1-06 | Input validation | NOT STARTED | P0-04; P0-06 | Convex mutation/schema; title/content UI | Boundary/invalid payload tests | Define size and title limits. |
+| P1-06 | Input validation | COMPLETE | P0-04; P0-06 | Convex mutations; shared content/title validators; editor inputs | Boundary/invalid payload/authorization tests; lint/tsc/test/build | Enforce 120-character titles, 512 KiB TipTap JSON, bounded search terms, and safe TipTap structure/attributes. |
 | P1-07 | Sorting/list states | NOT STARTED | P0-02; P1-01 | Home page/table/row; Convex query/schema | Sorting/pagination tests | Include loading/empty/error states. |
 
 ## P2 tasks
@@ -329,6 +329,27 @@ Completed on 2026-12-05:
 
 **P1-03 status: COMPLETE.**
 
+## P1-06 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- Audited all document mutations and the owner-filtered search query. Server-side identity and owner checks remain in place; content authorization now occurs before content validation.
+- Shared title validation enforces trimmed, non-empty titles up to 120 characters for create and rename; the rename input uses the same limit.
+- Added canonical TipTap JSON validation: maximum serialized UTF-8 payload of 512 KiB, at most 10,000 nodes/marks and depth 100, known editor node/mark and attribute shapes, and safe link/image protocols. Invalid content is rejected before create/update persistence.
+- New document creation rejects legacy HTML `initialContent`; existing stored legacy fields are unchanged and retrievable.
+- Search terms are capped at 120 characters on the server and input. Editor autosave runs the same content validation before sending; oversized edits remain unsaved with a clear message and can be saved after reducing the content. Debounce and serialized save behavior are unchanged.
+- Added tests for exact and over-limit title/content values, node-count and nesting limits, empty/malformed/unexpected content, unsafe links, legacy content compatibility, autosave feedback/recovery, and existing unauthorized cases. No P1-06 blockers remain.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 25 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 5 test files, 65 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+**P1-06 status: COMPLETE.**
+
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
@@ -349,3 +370,4 @@ Completed on 2026-12-05:
 | 2026-12-05 | Completed P0-06: connected authorized document titles to the editor navbar, added validated owner-only rename with pending/failure handling, and verified title authorization, validation, and reload behavior. | Copilot |
 | 2026-12-05 | Completed P1-01: connected Nuqs search to debounced owner-filtered Convex full-text search, preserved pagination and clear behavior, added scoped query-error UI, and verified matching/security/pagination tests. | Copilot |
 | 2026-12-05 | Completed P1-03: added recoverable create/delete/rename/save/search and route-query error feedback, pending-dialog guards, safe retry paths, and mutation failure/retry tests. | Copilot |
+| 2026-12-05 | Completed P1-06: added shared server/client title and TipTap JSON validation, payload/depth/node limits, owner-preserving validation order, search-term bounds, and exact-boundary/malformed/authorization/autosave tests (65 tests pass). P0 progress status corrected to COMPLETE. | Copilot |

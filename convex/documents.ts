@@ -1,31 +1,17 @@
 import { mutation, query } from "./_generated/server";
 import { ConvexError,v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { validateDocumentTitle } from "../src/app/lib/document-title";
-
-const isTipTapDoc = (value: unknown): value is Record<string, unknown> => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  return candidate.type === "doc" &&
-    (candidate.content === undefined ||
-      (Array.isArray(candidate.content) &&
-        candidate.content.every(
-          (node) =>
-            node !== null &&
-            typeof node === "object" &&
-            !Array.isArray(node) &&
-            typeof (node as Record<string, unknown>).type === "string",
-        )));
-};
+import { validateDocumentContent } from "../src/app/lib/document-content";
+import {
+  MAX_DOCUMENT_TITLE_LENGTH,
+  validateDocumentTitle,
+} from "../src/app/lib/document-title";
 
 export const create = mutation({
   args: {
     title: v.optional(v.string()),
     content: v.optional(v.any()),
-    // Deprecated compatibility argument; ignored so new documents use only canonical JSON.
+    // Kept to return an explicit error to older clients.
     initialContent: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -35,6 +21,12 @@ export const create = mutation({
       throw new ConvexError("Unauthorized");
     }
 
+    if (args.initialContent !== undefined) {
+      throw new ConvexError(
+        "Legacy initialContent is not accepted; provide canonical TipTap JSON instead",
+      );
+    }
+
     const title = args.title === undefined
       ? { valid: true as const, title: "Untitled document" }
       : validateDocumentTitle(args.title);
@@ -42,12 +34,20 @@ export const create = mutation({
       throw new ConvexError(title.error);
     }
 
+    const content = args.content === undefined
+      ? validateDocumentContent({
+          type: "doc",
+          content: [{ type: "paragraph" }],
+        })
+      : validateDocumentContent(args.content);
+    if (!content.valid) {
+      throw new ConvexError(content.error);
+    }
+
     return await ctx.db.insert("documents", {
       title: title.title,
       ownerId: user.subject,
-      content: isTipTapDoc(args.content)
-        ? args.content
-        : { type: "doc", content: [{ type: "paragraph" }] },
+      content: content.content,
     });
   },
 });
@@ -65,6 +65,14 @@ export const get = query({
       throw new ConvexError("Unauthorized");
     }
 
+    if (
+      args.searchTerm &&
+      args.searchTerm.length > MAX_DOCUMENT_TITLE_LENGTH
+    ) {
+      throw new ConvexError(
+        `Search terms must be ${MAX_DOCUMENT_TITLE_LENGTH} characters or fewer`,
+      );
+    }
     const searchTerm = args.searchTerm?.trim();
     if (searchTerm) {
       return await ctx.db
@@ -165,10 +173,6 @@ export const updateContent = mutation({
       throw new ConvexError("Unauthorized");
     }
 
-    if (!isTipTapDoc(args.content)) {
-      throw new ConvexError("Invalid TipTap document");
-    }
-
     const document = await ctx.db.get(args.id);
     if (!document) {
       throw new ConvexError("Document not found");
@@ -178,6 +182,11 @@ export const updateContent = mutation({
       throw new ConvexError("Unauthorized");
     }
 
-    await ctx.db.patch(args.id, { content: args.content });
+    const content = validateDocumentContent(args.content);
+    if (!content.valid) {
+      throw new ConvexError(content.error);
+    }
+
+    await ctx.db.patch(args.id, { content: content.content });
   },
 });

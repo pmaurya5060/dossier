@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { validateDocumentContent } from "../../lib/document-content";
 
 export type SaveStatus = "Saving" | "Saved" | "Save failed";
 
@@ -6,6 +7,7 @@ interface DocumentAutosaveOptions {
   initialContent: JSONContent;
   save: (content: JSONContent) => Promise<unknown>;
   onStatusChange: (status: SaveStatus) => void;
+  onValidationError?: (message: string | null) => void;
   debounceMs?: number;
 }
 
@@ -39,6 +41,7 @@ export class DocumentAutosave {
 
     this.latestContent = content;
     this.latestSerialized = serialized;
+    this.setValidationError(null);
     this.notifyStatus("Saving");
     this.timerExpired = false;
     this.clearTimer();
@@ -49,10 +52,10 @@ export class DocumentAutosave {
     }, this.options.debounceMs ?? 900);
   }
 
-  saveNow() {
+  async saveNow() {
     this.clearTimer();
     this.timerExpired = true;
-    return this.saveLatest(true);
+    await this.saveLatest(true);
   }
 
   dispose() {
@@ -79,6 +82,16 @@ export class DocumentAutosave {
       return;
     }
 
+    const validation = validateDocumentContent(this.latestContent);
+    if (!validation.valid) {
+      this.setValidationError(validation.error);
+      this.timerExpired = false;
+      this.flushAfterFlight = false;
+      this.notifyStatus("Save failed");
+      return;
+    }
+
+    this.setValidationError(null);
     const content = this.latestContent;
     const serialized = this.latestSerialized;
     this.flushAfterFlight = false;
@@ -132,6 +145,10 @@ export class DocumentAutosave {
     if (!this.isDisposed) {
       this.options.onStatusChange(status);
     }
+  }
+
+  private setValidationError(message: string | null) {
+    this.options.onValidationError?.(message);
   }
 
   private clearTimer() {

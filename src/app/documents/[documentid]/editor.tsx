@@ -47,7 +47,7 @@ const normalizeTipTapDoc = (content: unknown): JSONContent => {
 
 export const Editor=({ documentId, initialContent }: EditorProps)=>{
 
-  const {setEditor, setSaveNow, setSaveStatus}=useEditorStore();
+  const {setEditor, setSaveNow, setSaveStatus, setSaveError}=useEditorStore();
   const updateContent = useMutation(api.documents.updateContent);
   const [autosave] = useState(
     () =>
@@ -59,12 +59,14 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
           content,
         }),
       onStatusChange: setSaveStatus,
+        onValidationError: setSaveError,
       }),
   );
 
   useEffect(() => {
     autosave.activate();
     setSaveStatus("Saved");
+    setSaveError(null);
     const saveNow = () => autosave.saveNow();
     setSaveNow(saveNow);
 
@@ -72,7 +74,7 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
       setSaveNow(null);
       autosave.dispose();
     };
-  }, [autosave, setSaveNow, setSaveStatus]);
+  }, [autosave, setSaveError, setSaveNow, setSaveStatus]);
 
   const editor=useEditor({
     content: normalizeTipTapDoc(initialContent),

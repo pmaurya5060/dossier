@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentAutosave, type SaveStatus } from "./document-autosave";
 import type { JSONContent } from "@tiptap/core";
+import { MAX_DOCUMENT_CONTENT_BYTES } from "../../lib/document-content";
 
 const content = (text: string): JSONContent => ({
   type: "doc",
@@ -158,5 +159,31 @@ describe("DocumentAutosave", () => {
     await flushPromises();
 
     expect(save).toHaveBeenCalledWith(content("Pending"));
+  });
+
+  it("reports oversized edits locally and saves again after they are reduced", async () => {
+    vi.useFakeTimers();
+    const save = vi.fn().mockResolvedValue(undefined);
+    const statuses: SaveStatus[] = [];
+    const validationErrors: (string | null)[] = [];
+    const autosave = new DocumentAutosave({
+      initialContent: content("Initial"),
+      save,
+      onStatusChange: (status) => statuses.push(status),
+      onValidationError: (message) => validationErrors.push(message),
+    });
+
+    autosave.update(content("a".repeat(MAX_DOCUMENT_CONTENT_BYTES)));
+    await autosave.saveNow();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(save).not.toHaveBeenCalled();
+    expect(statuses).toContain("Save failed");
+    expect(validationErrors[validationErrors.length - 1]).toContain("512 KiB");
+
+    autosave.update(content("Reduced"));
+    expect(validationErrors[validationErrors.length - 1]).toBeNull();
+    await vi.advanceTimersByTimeAsync(900);
+    await flushPromises();
+    expect(save).toHaveBeenCalledWith(content("Reduced"));
   });
 });

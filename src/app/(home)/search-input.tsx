@@ -4,6 +4,7 @@ import { SearchIcon, XIcon } from "lucide-react"
 import { useRef } from "react"
 import { Button } from "@/src/components/ui/button"
 import { useSearchParam } from "@/src/hooks/use-search-param"
+import { MAX_DOCUMENT_TITLE_LENGTH } from "@/src/app/lib/document-title"
 
 export const SearchInput = () => {
     const [value, setSearchParam] = useSearchParam("search")
@@ -36,6 +37,7 @@ export const SearchInput = () => {
                     value={value}
                     onChange={handleChange}
                     ref={inputRef}
+                    maxLength={MAX_DOCUMENT_TITLE_LENGTH}
                     placeholder="Search..."
                     className="md:text-base placeholder:text-neutral-800 px-14 w-full border-none focus-visible:shadow-[0_1px_1px_0_rgba(65,69,73,0.3),0_1px_3px_0_rgba(65,69,73,0.15)] bg-[#F0F4F8] rounded-full h-12 focus-visible:ring-0 focus:bg-white"
                 />

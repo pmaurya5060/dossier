@@ -6,7 +6,7 @@ interface DocumentInputProps {
 }
 
 export const DocumentInput = ({ title, onRename }: DocumentInputProps) => {
-  const { saveStatus, saveNow } = useEditorStore();
+  const { saveStatus, saveError, saveNow } = useEditorStore();
 
   return (
     <div className="flex gap-4">
@@ -21,7 +21,12 @@ export const DocumentInput = ({ title, onRename }: DocumentInputProps) => {
       <span role="status" aria-live="polite" className="self-center text-xs text-muted-foreground">
         {saveStatus}
       </span>
-      {saveStatus === "Save failed" && (
+      {saveError && (
+        <span role="alert" className="self-center max-w-80 text-xs text-red-600">
+          {saveError}
+        </span>
+      )}
+      {saveStatus === "Save failed" && !saveError && (
         <button
           type="button"
           onClick={() => void saveNow?.()}

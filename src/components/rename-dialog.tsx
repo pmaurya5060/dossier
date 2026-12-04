@@ -14,7 +14,10 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
-import { saveDocumentTitle } from "@/src/app/lib/document-title";
+import {
+  MAX_DOCUMENT_TITLE_LENGTH,
+  saveDocumentTitle,
+} from "@/src/app/lib/document-title";
 
 interface RenameDialogProps {
   documentId: Id<"documents">;
@@ -97,7 +100,7 @@ const RenameDialogContent = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Document name"
-              maxLength={120}
+              maxLength={MAX_DOCUMENT_TITLE_LENGTH}
               disabled={isUpdating}
               aria-invalid={errorMessage !== null}
               aria-describedby={errorMessage ? "rename-error" : undefined}

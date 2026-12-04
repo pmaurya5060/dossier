@@ -2,6 +2,8 @@ export type DocumentTitleValidation =
   | { valid: true; title: string }
   | { valid: false; error: string };
 
+export const MAX_DOCUMENT_TITLE_LENGTH = 120;
+
 export const validateDocumentTitle = (
   value: string,
 ): DocumentTitleValidation => {
@@ -11,10 +13,10 @@ export const validateDocumentTitle = (
     return { valid: false, error: "A document title is required." };
   }
 
-  if (title.length > 120) {
+  if (title.length > MAX_DOCUMENT_TITLE_LENGTH) {
     return {
       valid: false,
-      error: "Document titles must be 120 characters or fewer.",
+      error: `Document titles must be ${MAX_DOCUMENT_TITLE_LENGTH} characters or fewer.`,
     };
   }
 

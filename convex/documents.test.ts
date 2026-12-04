@@ -8,6 +8,7 @@ import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { DocumentAutosave } from "../src/app/documents/[documentid]/document-autosave";
 import { saveDocumentTitle } from "../src/app/lib/document-title";
+import { MAX_DOCUMENT_CONTENT_BYTES } from "../src/app/lib/document-content";
 
 const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
 
@@ -265,6 +266,17 @@ describe("documents.get title search", () => {
     ).rejects.toThrow("Unauthorized");
   });
 
+  it("rejects search terms above the shared title-length limit", async () => {
+    const t = convexTest(schema, modules);
+
+    await expect(
+      asUser(t, "user-a").query(api.documents.get, {
+        paginationOpts: pagination(10),
+        searchTerm: "a".repeat(121),
+      }),
+    ).rejects.toThrow("Search terms must be 120 characters or fewer");
+  });
+
   it("paginates search results", async () => {
     const t = convexTest(schema, modules);
     await t.run(async (ctx) => {
@@ -336,6 +348,14 @@ describe("documents.getById", () => {
         },
       ],
     });
+    const contentAtByteLimit = (extraCharacters = 0) => {
+      const emptyContent = tipTapDoc("");
+      const textLength =
+        MAX_DOCUMENT_CONTENT_BYTES -
+        new TextEncoder().encode(JSON.stringify(emptyContent)).byteLength +
+        extraCharacters;
+      return tipTapDoc("a".repeat(textLength));
+    };
 
     it("creates a document with canonical TipTap JSON", async () => {
       const t = convexTest(schema, modules);
@@ -355,6 +375,44 @@ describe("documents.getById", () => {
       });
     });
 
+    it("enforces title and content limits during creation", async () => {
+      const t = convexTest(schema, modules);
+      const atLimit = contentAtByteLimit();
+
+      const documentId = await asUser(t, "user-a").mutation(
+        api.documents.create,
+        {
+          title: "a".repeat(120),
+          content: atLimit,
+        },
+      );
+      const created = await asUser(t, "user-a").query(api.documents.getById, {
+        id: documentId,
+      });
+      expect(created?.title).toBe("a".repeat(120));
+      expect(created?.content).toEqual(atLimit);
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.create, {
+          title: "a".repeat(121),
+          content: tipTapDoc("Within content limit"),
+        }),
+      ).rejects.toThrow("120 characters or fewer");
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.create, {
+          title: "Invalid content",
+          content: contentAtByteLimit(1),
+        }),
+      ).rejects.toThrow("512 KiB or smaller");
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.create, {
+          title: "   ",
+        }),
+      ).rejects.toThrow("title is required");
+    });
+
     it("rejects unauthenticated document creation", async () => {
       const t = convexTest(schema, modules);
 
@@ -364,6 +422,103 @@ describe("documents.getById", () => {
           content: tipTapDoc("Not allowed"),
         }),
       ).rejects.toThrow("Unauthorized");
+    });
+
+    it("rejects invalid supplied content instead of silently replacing it", async () => {
+      const t = convexTest(schema, modules);
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.create, {
+          title: "Invalid document",
+          content: { type: "doc", content: [] },
+        }),
+      ).rejects.toThrow("valid TipTap JSON");
+    });
+
+    it("rejects legacy HTML creation input without altering stored legacy documents", async () => {
+      const t = convexTest(schema, modules);
+      const legacyId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Existing legacy document",
+          ownerId: "user-a",
+          initialContent: "<p>Existing content</p>",
+        }),
+      );
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.create, {
+          title: "New document",
+          initialContent: "<p>New legacy content</p>",
+        }),
+      ).rejects.toThrow("Legacy initialContent is not accepted");
+
+      const legacy = await asUser(t, "user-a").query(api.documents.getById, {
+        id: legacyId,
+      });
+      expect(legacy?.initialContent).toBe("<p>Existing content</p>");
+    });
+
+    it("enforces the exact content byte limit on owner updates", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Alice document",
+          ownerId: "user-a",
+          content: tipTapDoc("Before"),
+        }),
+      );
+      const alice = asUser(t, "user-a");
+      const atLimit = contentAtByteLimit();
+
+      expect(
+        new TextEncoder().encode(JSON.stringify(atLimit)).byteLength,
+      ).toBe(MAX_DOCUMENT_CONTENT_BYTES);
+      await alice.mutation(api.documents.updateContent, {
+        id: documentId,
+        content: atLimit,
+      });
+
+      const justOverLimit = contentAtByteLimit(1);
+      await expect(
+        alice.mutation(api.documents.updateContent, {
+          id: documentId,
+          content: justOverLimit,
+        }),
+      ).rejects.toThrow("512 KiB or smaller");
+
+      const persisted = await alice.query(api.documents.getById, {
+        id: documentId,
+      });
+      expect(persisted?.content).toEqual(atLimit);
+    });
+
+    it.each([
+      ["empty document content", { type: "doc", content: [] }],
+      [
+        "malformed node shape",
+        { type: "doc", content: [{ type: "paragraph", text: "invalid" }] },
+      ],
+      ["unexpected node", { type: "doc", content: [{ type: "script" }] }],
+    ])("rejects %s without modifying saved content", async (_label, content) => {
+      const t = convexTest(schema, modules);
+      const original = tipTapDoc("Keep this");
+      const documentId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Alice document",
+          ownerId: "user-a",
+          content: original,
+        }),
+      );
+
+      await expect(
+        asUser(t, "user-a").mutation(api.documents.updateContent, {
+          id: documentId,
+          content,
+        }),
+      ).rejects.toThrow("valid TipTap JSON");
+
+      const persisted = await t.run((ctx) => ctx.db.get(documentId));
+      expect(persisted?.content).toEqual(original);
     });
 
     it("updates and reloads canonical content for the owner", async () => {
@@ -497,7 +652,7 @@ describe("documents.getById", () => {
           id: documentId,
           content: "<p>Not canonical JSON</p>",
         }),
-      ).rejects.toThrow("Invalid TipTap document");
+      ).rejects.toThrow("valid TipTap JSON");
     });
   });
 
@@ -601,6 +756,21 @@ describe("documents.updateById", () => {
     expect(reloaded?.title).toBe("Project brief");
   });
 
+  it("accepts a title exactly at the 120-character limit", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const title = "a".repeat(120);
+
+    await asUser(t, "user-a").mutation(api.documents.updateById, {
+      id: documentId,
+      title,
+    });
+
+    const reloaded = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+    expect(reloaded?.title).toBe(title);
+  });
   it("denies rename attempts by non-owners", async () => {
     const t = convexTest(schema, modules);
     const documentId = await createDocument(t);
