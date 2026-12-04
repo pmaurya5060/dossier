@@ -6,7 +6,8 @@
         "dev": "next dev",
         "build": "next build",
         "start": "next start",
-        "lint": "eslint"
+        "lint": "eslint",
+        "test": "vitest run"
     },
     "dependencies": {
         "@clerk/nextjs": "^7.6.4",
@@ -45,14 +46,17 @@
         "zustand": "^5.0.13"
     },
     "devDependencies": {
+        "@edge-runtime/vm": "^4.0.1",
         "@tailwindcss/postcss": "^4",
         "@types/node": "^20",
         "@types/react": "^19",
         "@types/react-color": "^3.0.13",
         "@types/react-dom": "^19",
+        "convex-test": "^0.0.70",
         "eslint": "^9",
         "eslint-config-next": "^16.2.6",
         "tailwindcss": "^4",
-        "typescript": "^5"
+        "typescript": "^5",
+        "vitest": "^3.2.4"
     }
 }

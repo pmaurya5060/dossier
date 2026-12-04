@@ -26,8 +26,16 @@ export const create = mutation({
 export const get = query({
   args: {paginationOpts: paginationOptsValidator},
   handler: async (ctx,args) => {
-    return await ctx.db.query("documents").paginate(args.paginationOpts);
-    // do something with `documents`
+    const user = await ctx.auth.getUserIdentity();
+
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    return await ctx.db
+      .query("documents")
+      .withIndex("by_owner_id", (q) => q.eq("ownerId", user.subject))
+      .paginate(args.paginationOpts);
   },
 });
 

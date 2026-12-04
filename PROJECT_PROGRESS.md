@@ -1,0 +1,221 @@
+# PROJECT_PROGRESS
+
+**Project:** Dossier  
+**Last updated:** 2026-12-04  
+**Overall status:** Batch 1 verified; P0 implementation continues
+
+| Priority | Status |
+|---|---|
+| P0 | IN PROGRESS |
+| P1 | NOT STARTED |
+| P2 | NOT STARTED |
+| P3 | NOT STARTED |
+
+## Progress legend
+
+- `NOT STARTED`
+- `IN PROGRESS`
+- `BLOCKED`
+- `VERIFYING`
+- `COMPLETE`
+
+## Baseline
+
+- Functional completion estimate: approximately 35–40% — engineering estimate, not measured.
+- Production-readiness estimate: approximately 15–20% — engineering estimate, not measured.
+- Known P0 baseline:
+  - Document listing is owner-scoped in Convex (P0-02 complete).
+  - Editor route does not retrieve or authorize a document.
+  - Editor content is not persisted.
+  - Autosave is absent.
+  - Lint/build pass with existing non-blocking warnings.
+  - Search is disconnected.
+  - Team sharing is absent; `organizationId` alone grants no authorization.
+
+## P0 tasks
+
+| ID | Task | Status | Depends on | Primary files | Verification | Notes |
+|---|---|---|---|---|---|---|
+| P0-01 | Restore lint/build baseline | COMPLETE | None | `src/components/rename-dialog.tsx`; `src/components/ui/carousel.tsx` | `npm run lint`; `npx tsc --noEmit`; `npm run build` | Fixed set-state-in-effect violations. Both lint and build now pass; lint has warnings only. |
+| P0-07 | Establish automated testing infrastructure | COMPLETE | P0-01 | `package.json`; `package-lock.json`; `src/constants/templates.test.ts` | `npm test`; lint/build/codegen | Vitest 3.2.4 is installed and one template infrastructure test passes. |
+| P0-02 | Secure document listing | COMPLETE | P0-01; P0-07 | `convex/documents.ts`; `convex/documents.test.ts` | `npm test`; `npm run lint`; `npx tsc --noEmit`; `npm run build` | Query requires authenticated identity and paginates through `by_owner_id`; organization ID grants no access. |
+| P0-03 | Secure get-by-ID | NOT STARTED | P0-02; P0-07 | `convex/documents.ts`; editor route/page/editor | Owned/missing/non-owner/unauthenticated/organization-ID-only tests; lint/build | MVP owner-only access; tests accompany implementation. |
+| P0-04 | Establish canonical TipTap JSON persistence | NOT STARTED | P0-02; P0-03; P0-07 | Convex schema/functions; editor/page/navbar | Create/edit/reload/authorization tests; lint/build | TipTap JSON is canonical; templates are P1-02. |
+| P0-05 | Implement autosave/save status | NOT STARTED | P0-03; P0-04; P0-07 | Editor/navbar/document input; Convex content mutation | Revision/out-of-order/failure/retry/hydration/reload tests | Latest acknowledged content and retry behavior. |
+| P0-06 | Connect editor title | NOT STARTED | P0-02/P0-03; P0-01 | Document input/navbar/page; rename dialog; Convex mutation | Rename/load/authorization tests | Replace static Untitled label. |
+
+## P1 tasks
+
+| ID | Task | Status | Depends on | Primary files | Verification | Notes |
+|---|---|---|---|---|---|---|
+| P1-01 | Document search | NOT STARTED | P0-02 | Search input/page/hook; `convex/documents.ts`; schema | Owner-filtered search tests | No organization-only access. |
+| P1-02 | Template initial content | NOT STARTED | P0-04; P0-07; P1-06 | Templates, template gallery, editor, Convex | Template creation/reload/validation tests | Convert templates to TipTap JSON and fix asset typo. |
+| P1-03 | Mutation/route error handling | NOT STARTED | P0-02 through P0-06 | Home/editor/dialog components | Mutation and route error tests | No silent close/failure. |
+| P1-04 | Complete menus/placeholders | NOT STARTED | P0-03 through P0-06 | Editor navbar/toolbar; home menu | Handler/manual UI tests | Remove or implement console-only controls. |
+| P1-05 | Real image storage | NOT STARTED | P0-04 | Editor/toolbar/navbar; Convex schema/functions; storage config | Upload/reload/invalid-file tests | Replace blob URLs. |
+| P1-06 | Input validation | NOT STARTED | P0-04; P0-06 | Convex mutation/schema; title/content UI | Boundary/invalid payload tests | Define size and title limits. |
+| P1-07 | Sorting/list states | NOT STARTED | P0-02; P1-01 | Home page/table/row; Convex query/schema | Sorting/pagination tests | Include loading/empty/error states. |
+
+## P2 tasks
+
+| ID | Task | Status | Depends on | Primary files | Verification | Notes |
+|---|---|---|---|---|---|---|
+| P2-01 | Responsive editor layout | NOT STARTED | P0-04; P0-05 | Editor/ruler/toolbar/page/CSS | Multi-viewport/manual test | Keep print CSS valid. |
+| P2-02 | Accessibility | NOT STARTED | P1-03; P1-04 | UI primitives; home/editor/dialogs | A11y/component tests/manual audit | Keyboard/focus/names. |
+| P2-03 | Remove dead code | NOT STARTED | P0-01; P1-04 | Listed source/UI files | Lint/build/tests | Behavioral cleanup only. |
+| P2-04 | Team sharing and ACL | NOT STARTED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Membership/role cross-user tests | Membership required; not `organizationId` alone. |
+| P2-05 | Revision/lifecycle features | NOT STARTED | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor | Lifecycle/ACL tests | Scope only after core persistence. |
+| P2-06 | Logging/monitoring | NOT STARTED | P0/P1 core | Convex/UI/deployment config | Injected failure/platform logs | Never log secrets/content. |
+
+## P3 tasks
+
+| ID | Task | Status | Depends on | Primary files | Verification | Notes |
+|---|---|---|---|---|---|---|
+| P3-01 | Realtime collaboration | NOT STARTED | P0-03/P0-04/P0-05; P2-04 | Editor/provider/Convex/new modules | Multi-session/reconnect tests | Choose conflict strategy. |
+| P3-02 | Comments | NOT STARTED | P0-04; P2-04 | Navbar/toolbar/schema/functions/new UI | Thread/ACL tests | Range anchoring defined. |
+| P3-03 | Drawing | NOT STARTED | P0-04; P1-05 | Navbar/editor/schema/functions/new UI | Persist/view/ACL tests | Storage strategy required. |
+| P3-04 | CI/CD/deployment | NOT STARTED | P0/P1/P2 core; P0-07 | Workflows/package/deployment config | CI smoke/preview/prod deploy | Separate secrets/environment. |
+
+## Execution order
+
+1. P0-01 — restore lint/build.
+2. P0-07 — establish automated testing infrastructure.
+3. P0-02 — secure list and write owner/non-owner/unauthenticated tests alongside it.
+4. P0-03 — secure get-by-ID and write authorization tests alongside it.
+5. P0-04 — establish canonical TipTap JSON persistence.
+6. P0-05 — autosave with revision ordering, failure/retry, hydration protection, and reload verification.
+7. P0-06 — connect title.
+8. P1-01 — search.
+9. P1-03 — mutation/route errors.
+10. P1-06 — title/content/input validation.
+11. P1-02 — template TipTap JSON/content and asset correction.
+12. P1-04 — menus/placeholders.
+13. P1-05 — real image storage.
+14. P1-07 — sorting/list states.
+15. P2-01 — responsive layout.
+16. P2-02 — accessibility.
+17. P2-03 — dead code.
+18. P2-06 — monitoring.
+19. P2-04 — team sharing ACL.
+20. P2-05 — revision/lifecycle.
+21. P3-04 — CI/CD after core gates.
+22. P3-01 — collaboration.
+23. P3-02 — comments.
+24. P3-03 — drawing.
+
+## Dependency gate
+
+The following gates must pass before implementation proceeds to the next batch:
+
+### Gate G1: Build and security
+
+- P0-01 complete.
+- P0-07 complete.
+- P0-02 complete.
+- P0-03 complete.
+- No cross-user document read is possible.
+- Owner/non-owner/unauthenticated/organization-ID-only tests pass alongside P0-02/P0-03.
+
+### Gate G2: Core editor
+
+- P0-04 complete.
+- P0-05 complete.
+- P0-06 complete.
+- Document content survives reload and autosave can be verified.
+
+### Gate G3: Testability
+
+- P0-07 remains complete and is consumed during every P0 task.
+- Core P0 authorization, persistence, and autosave behavior has automated tests.
+- `npm run lint`, `npm test`, and `npm run build` have documented pass commands.
+
+### Gate G4: Essential product workflows
+
+- P1-01 through P1-07 complete or explicitly removed.
+- Search, templates, images, validation, menus, and mutation errors are verified.
+
+### Gate G5: Production baseline
+
+- P2-01, P2-02, P2-03, P2-04, P2-06 are complete.
+- P2-04 has explicit membership and role authorization.
+- P2-05 may remain incomplete for initial MVP.
+- CI/deployment smoke testing passes.
+
+## Verification commands
+
+Run in this order during implementation batches:
+
+```powershell
+npm run lint
+npm test
+npm run build
+npx convex codegen
+npx convex dev
+```
+
+`npx convex dev` is interactive/runtime verification and is not a final CI command unless run in an automated/test environment.
+
+## Batch 1 actual verification results
+
+Completed on 2026-12-04:
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 27 existing unused-code/unused-import warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 1 test file, 1 test passed. |
+| `npm run build` | PASS — compiled, type/lint validation completed, and 6 static/dynamic routes generated. |
+
+### P0-01 root causes and fixes
+
+- `RenameDialog` synchronized state by calling `setTitle(initialTitle)` from an effect. The fix replaces the effect-driven reset with a keyed content component that initializes state from `initialTitle` only when the dialog opens.
+- `Carousel` called `onSelect(api)` synchronously inside an effect. The fix subscribes to Embla events and initializes carousel state in a separate animation-frame callback, keeping external state updates out of the effect body.
+
+### P0-07 test infrastructure
+
+- Vitest `3.2.4` was added as the test runner.
+- `npm test` executes `vitest run`.
+- `src/constants/templates.test.ts` verifies that template entries are usable, have unique IDs, have valid image paths, and include the blank document template.
+
+### Batch 1 result
+
+**COMPLETE.** P0-01 and P0-07 meet their acceptance criteria. This batch does not change Convex authorization, document schema, editor persistence, or autosave behavior.
+
+## P0-02 actual implementation and verification
+
+Completed on 2026-12-04:
+
+- `convex/documents.get` now calls `ctx.auth.getUserIdentity()` and throws `ConvexError("Unauthorized")` when no identity is present.
+- The query filters using the existing `by_owner_id` index and the trusted `user.subject` from Convex auth. No frontend-provided owner ID is accepted.
+- Existing pagination arguments and result shape are preserved.
+- `convex/schema.ts` and dashboard query call sites were not changed.
+- `organizationId` remains non-authoritative; no team membership or sharing behavior was added.
+- Added Convex function tests for owner-only results, unauthenticated rejection, organization-tagged foreign documents, empty lists, and pagination without cross-owner leakage.
+- Test dependencies added: `convex-test@0.0.70` (peer-compatible with the existing Convex 1.43 dependency) and `@edge-runtime/vm@4.0.1`. Existing Vitest infrastructure is reused.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 27 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 2 test files, 6 tests passed (5 new Convex query tests). |
+| `npm run build` | PASS — production build and route generation completed. |
+
+**P0-02 status: COMPLETE.** Authorization is enforced by the Convex query, and all required security, empty-list, and pagination tests pass.
+
+## Current blockers
+
+1. P0-03: Document-by-ID retrieval and route authorization remain unimplemented.
+2. P0-04: Canonical TipTap JSON persistence remains unimplemented.
+3. P0-05: Autosave remains unimplemented.
+4. Search remains disconnected.
+5. Team sharing is not implemented; `organizationId` alone grants no authorization.
+6. Existing non-blocking lint warnings remain.
+
+## Change log
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-04 | Created plan and progress files; implementation not started. | Copilot |
+| 2026-12-04 | Moved P0-07 into the P0 foundation after P0-01; renamed it to automated testing infrastructure; added concurrent P0 authorization tests and strengthened autosave ordering/revision requirements. Removed template responsibilities from P0-04 and kept template implementation in P1-02. | Copilot |
+| 2026-12-04 | Completed P0-01 and P0-07. Fixed rename and carousel hook violations, added Vitest and an initial template test, and verified lint, TypeScript, tests, and production build. | Copilot |
+| 2026-12-04 | Completed P0-02: enforced authenticated owner filtering in the paginated Convex listing and added five Convex integration tests for owner isolation, unauthenticated access, organizationId non-authorization, empty lists, and pagination. All required checks passed. | Copilot |

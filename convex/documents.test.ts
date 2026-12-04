@@ -1,0 +1,133 @@
+/// <reference types="vite/client" />
+// @vitest-environment edge-runtime
+
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import schema from "./schema";
+
+const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
+
+const asUser = (t: ReturnType<typeof convexTest>, subject: string) =>
+  t.withIdentity({
+    subject,
+    issuer: "https://test.clerk.accounts.dev",
+    tokenIdentifier: `https://test.clerk.accounts.dev|${subject}`,
+  });
+
+const pagination = (numItems: number, cursor: string | null = null) => ({
+  numItems,
+  cursor,
+});
+
+describe("documents.get", () => {
+  it("returns only documents owned by the authenticated user", async () => {
+    const t = convexTest(schema, modules);
+
+    await t.run(async (ctx) => {
+      await ctx.db.insert("documents", {
+        title: "Alice document",
+        ownerId: "user-a",
+      });
+      await ctx.db.insert("documents", {
+        title: "Bob document",
+        ownerId: "user-b",
+      });
+      await ctx.db.insert("documents", {
+        title: "Organization-tagged Bob document",
+        ownerId: "user-b",
+        organizationId: "org-a",
+      });
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+    });
+
+    expect(result.page.map((document) => document.title)).toEqual([
+      "Alice document",
+    ]);
+  });
+
+  it("rejects unauthenticated listing requests", async () => {
+    const t = convexTest(schema, modules);
+
+    await expect(
+      t.query(api.documents.get, { paginationOpts: pagination(10) }),
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("does not grant access based on organizationId", async () => {
+    const t = convexTest(schema, modules);
+
+    await t.run(async (ctx) => {
+      await ctx.db.insert("documents", {
+        title: "Organization-tagged document",
+        ownerId: "user-b",
+        organizationId: "org-a",
+      });
+    });
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+    });
+
+    expect(result.page).toEqual([]);
+  });
+
+  it("returns an empty page when the user has no documents", async () => {
+    const t = convexTest(schema, modules);
+
+    const result = await asUser(t, "user-a").query(api.documents.get, {
+      paginationOpts: pagination(10),
+    });
+
+    expect(result.page).toEqual([]);
+    expect(result.isDone).toBe(true);
+  });
+
+  it("paginates only the authenticated user's documents", async () => {
+    const t = convexTest(schema, modules);
+
+    await t.run(async (ctx) => {
+      for (let index = 1; index <= 5; index += 1) {
+        await ctx.db.insert("documents", {
+          title: `Alice document ${index}`,
+          ownerId: "user-a",
+        });
+      }
+
+      for (let index = 1; index <= 3; index += 1) {
+        await ctx.db.insert("documents", {
+          title: `Bob document ${index}`,
+          ownerId: "user-b",
+        });
+      }
+    });
+
+    const alice = asUser(t, "user-a");
+    const firstPage = await alice.query(api.documents.get, {
+      paginationOpts: pagination(2),
+    });
+    const secondPage = await alice.query(api.documents.get, {
+      paginationOpts: pagination(2, firstPage.continueCursor),
+    });
+    const thirdPage = await alice.query(api.documents.get, {
+      paginationOpts: pagination(2, secondPage.continueCursor),
+    });
+
+    const allDocuments = [
+      ...firstPage.page,
+      ...secondPage.page,
+      ...thirdPage.page,
+    ];
+
+    expect(allDocuments).toHaveLength(5);
+    expect(allDocuments.every((document) => document.ownerId === "user-a")).toBe(
+      true,
+    );
+    expect(firstPage.isDone).toBe(false);
+    expect(secondPage.isDone).toBe(false);
+    expect(thirdPage.isDone).toBe(true);
+  });
+});
