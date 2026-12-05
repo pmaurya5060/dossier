@@ -446,7 +446,7 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
         )}
 
         <Dialog open={isDiaLogOpen}  onOpenChange={setIsDiaLogOpen}>
-              <DialogContent>
+              <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:w-full">
                 <DialogHeader>
                     <DialogTitle>
                         Insert image URL
@@ -718,7 +718,7 @@ const ToolBar=({
         title={label}
         disabled={disabled}
         className={cn(
-            "text-sm h-7 min-w-7 flex justify-center gap-1.5 rounded-sm overflow-x-auto hover:bg-neutral-200/80 disabled:cursor-not-allowed disabled:opacity-50",
+            "text-sm h-7 min-w-7 shrink-0 flex justify-center gap-1.5 rounded-sm hover:bg-neutral-200/80 disabled:cursor-not-allowed disabled:opacity-50",
             toggle && isActive && "bg-neutral-200/80",
         )}
         >
@@ -819,7 +819,7 @@ export const Toolbar=({documentId}:{documentId:string})=>{
 
 
     return (
-        <div className="sticky top-0 z-50 bg-white border-b rounded-2xl m-1 h-16 flex items-center px-4 gap-2">
+        <div className="sticky top-0 z-50 m-1 flex h-12 w-[calc(100%_-_0.5rem)] min-w-0 flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x rounded-xl border-b bg-white px-2 xl:m-0 xl:h-16 xl:rounded-2xl xl:px-4 [&>*]:shrink-0">
             {section[0].map((item)=>(
                 <ToolBar key={item.label} {...item} />
             ))}

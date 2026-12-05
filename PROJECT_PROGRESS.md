@@ -59,7 +59,7 @@
 
 | ID | Task | Status | Depends on | Primary files | Verification | Notes |
 |---|---|---|---|---|---|---|
-| P2-01 | Responsive editor layout | NOT STARTED | P0-04; P0-05 | Editor/ruler/toolbar/page/CSS | Multi-viewport/manual test | Keep print CSS valid. |
+| P2-01 | Responsive editor layout | BLOCKED | P0-04; P0-05 | Editor/ruler/toolbar/navbar/page | Lint/tsc/test/build pass; editor viewport check blocked by authentication | Implementation is in place; authenticated desktop/tablet/mobile visual validation remains. Print styles retained. |
 | P2-02 | Accessibility | NOT STARTED | P1-03; P1-04 | UI primitives; home/editor/dialogs | A11y/component tests/manual audit | Keyboard/focus/names. |
 | P2-03 | Remove dead code | NOT STARTED | P0-01; P1-04 | Listed source/UI files | Lint/build/tests | Behavioral cleanup only. |
 | P2-04 | Team sharing and ACL | NOT STARTED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Membership/role cross-user tests | Membership required; not `organizationId` alone. |
@@ -437,6 +437,26 @@ Limitation: sorted pagination currently collects the authenticated user's matchi
 
 **P1-07 status: COMPLETE.**
 
+## P2-01 responsive editor layout
+
+Implementation completed on 2026-12-06:
+
+- The editor page and sheet now fit the viewport on narrow screens while retaining its 816px desktop width and existing print dimensions. Page padding scales down responsively.
+- The navbar and formatting toolbar keep all controls available through touch-scrollable rows; menus and the image URL dialog are constrained to the viewport.
+- The ruler scales to the available document width and supports touch pointer dragging. Header height and document offset adapt to smaller viewports while retaining the previous desktop header sizing and print hiding.
+
+Changed files: `src/app/documents/[documentid]/editor.tsx`, `src/app/documents/[documentid]/document-page-client.tsx`, `src/app/documents/[documentid]/navbar.tsx`, `src/app/documents/[documentid]/toolbar.tsx`, and `src/app/documents/[documentid]/ruler.tsx`.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 10 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 8 test files, 101 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+Responsive browser checks were attempted at 1440px, 768px, and 375px, but Clerk authentication prevented access to the editor; the observed no-overflow result was for the authentication page only and is not evidence that the editor itself was visually verified. No authenticated session was available. Therefore P2-01 remains blocked pending an authorized multi-viewport editor check.
+
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
@@ -461,3 +481,4 @@ Limitation: sorted pagination currently collects the authenticated user's matchi
 | 2026-12-05 | Completed P1-04: wired editor menu actions, implemented safe plain-text clipboard operations and retryable blank creation, removed inert toolbar controls, clearly disabled out-of-scope placeholders, and verified the requested checks (80 tests pass). Standalone runtime setup was blocked by an npm `lightningcss` file-lock error. | Copilot |
 | 2026-12-05 | Completed P1-05: added authenticated private Convex image upload/serve endpoints, opaque canonical asset references, server-side file validation and size limits, owner checks, retry/progress feedback, deletion cleanup, and upload/privacy/content tests (97 tests pass). All requested verification passed. | Copilot |
 | 2026-12-05 | Completed P1-07: added backend title/modified sorting with stable keyset pagination, owner-safe search, server-maintained update timestamps, list loading/empty/error/pagination states, and sorting/timestamp security tests (101 tests pass). All requested verification passed. | Copilot |
+| 2026-12-06 | Implemented responsive editor layout, viewport-constrained menus/dialog, touch-scrollable controls, and a width-aware touch ruler; lint, TypeScript, tests, production build, and diff checks pass. Editor visual verification remains blocked by Clerk authentication. | Copilot |

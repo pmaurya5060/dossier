@@ -244,23 +244,23 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
 
   return (
     <>
-    <nav className="flex items-center justify-between gap-4">
-        <div className="flex gap-2 items-center">
-            <Link href="/">
-                <Image src="/logo.svg" alt="Logo" width={36} height={36} />
+    <nav className="flex min-w-0 items-center justify-between gap-2 sm:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Link href="/" className="shrink-0">
+                <Image src="/logo.svg" alt="Logo" width={36} height={36} className="size-8 sm:size-9" />
             </Link>
-            <div className="flex flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
                 {/*Document title*/}
                 <DocumentInput
                     title={documentTitle}
                     onRename={() => setRenameOpen(true)}
                 />
                 {/*MenuBar*/}
-                <div className="flex">
-                    <Menubar className="border-none bg-transparent shadow-none h-auto p-0">
+                <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
+                    <Menubar className="w-max min-w-max border-none bg-transparent shadow-none h-auto p-0">
                         <MenubarMenu>
                             <MenubarTrigger className="text-sm font-normal py-0.5 px-2 rounded-sm hover:bg-muted h-auto">File</MenubarTrigger>
-                            <MenubarContent className="print:hidden">
+                            <MenubarContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto print:hidden">
                                 <MenubarSub>
                                     <MenubarSubTrigger>
                                     <FileIcon className="size-4 mr-2" />
@@ -317,7 +317,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                         <MenubarMenu>
                             <MenubarTrigger className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto"> 
                             Edit</MenubarTrigger>
-                            <MenubarContent>
+                            <MenubarContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto">
                                 <MenubarItem disabled={!editor?.can().undo()} onClick={onUndo}>
                                     Undo
                                     <MenubarShortcut>⌘Z</MenubarShortcut>
@@ -360,7 +360,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                         <MenubarMenu>
                             <MenubarTrigger className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto"> 
                             Insert</MenubarTrigger>
-                            <MenubarContent>
+                            <MenubarContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto">
                                 <MenubarItem onClick={insertImage}>
                                     <ImageIcon className="size-4 mr-2" />
                                     Image
@@ -413,7 +413,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                 Format
                             </MenubarTrigger>
 
-                            <MenubarContent>
+                            <MenubarContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto">
 
                                 <MenubarSub>
                                 <MenubarSubTrigger>

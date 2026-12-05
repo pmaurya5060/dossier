@@ -112,9 +112,9 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
     immediatelyRender:false,
     editorProps:{
       attributes:{
-         style: "padding-left:56px;padding-right:56px;",
+         style: "padding-left:clamp(20px,6.86vw,56px);padding-right:clamp(20px,6.86vw,56px);",
       class:
-        "ProseMirror focus:outline-none bg-white border border-[#c7c7c7] shadow-sm min-h-[1056px] w-[816px] pt-[72px] pb-[72px] cursor-text",
+        "ProseMirror focus:outline-none bg-white border border-[#c7c7c7] shadow-sm min-h-[1056px] w-[816px] max-w-full pt-[72px] pb-[72px] cursor-text print:max-w-none",
       },
     },
     extensions:[
@@ -152,9 +152,11 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
   });
   
   return (
-    <div className="size-full overflow-x-auto bg-[#f1f3f4] px-4 print:p-0 print:bg-white">
-      <Ruler/>
-    <div className="min-w-max flex justify-center w-204 py-4 print:py-0 mx-auto print:w-full print:min-w-0">
+    <div className="min-h-full w-full min-w-0 overflow-x-hidden bg-[#f1f3f4] px-2 sm:px-4 print:overflow-visible print:p-0 print:bg-white">
+      <div className="w-full min-w-0">
+        <Ruler />
+      </div>
+    <div className="flex w-full min-w-0 justify-center py-4 print:py-0 mx-auto print:w-full print:min-w-0">
       <EditorContent editor={editor}/>
     </div>
   </div>
