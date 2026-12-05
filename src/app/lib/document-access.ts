@@ -2,12 +2,16 @@ import type { Doc } from "@/convex/_generated/dataModel";
 
 export type TeamShareRole = "editor" | "viewer";
 export type DocumentAccessRole = "owner" | TeamShareRole;
+export type DocumentLifecycleStatus = "active" | "archived" | "trashed";
 export type AccessibleDocument = Doc<"documents"> & {
   accessRole: DocumentAccessRole;
 };
 
 export const getDocumentAccessRole = (
-  document: Pick<Doc<"documents">, "ownerId" | "organizationId" | "teamRole">,
+  document: Pick<
+    Doc<"documents">,
+    "ownerId" | "organizationId" | "teamRole" | "lifecycleStatus"
+  >,
   subject: string,
   activeOrganizationId: string | null,
 ): DocumentAccessRole | null => {
@@ -16,6 +20,8 @@ export const getDocumentAccessRole = (
   }
 
   if (
+    (document.lifecycleStatus === undefined ||
+      document.lifecycleStatus === "active") &&
     activeOrganizationId &&
     document.organizationId === activeOrganizationId &&
     (document.teamRole === "editor" || document.teamRole === "viewer")

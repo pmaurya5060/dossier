@@ -1,6 +1,11 @@
 import { TableCell,TableRow } from "@/src/components/ui/table"
 import { SiGoogledocs } from "react-icons/si"
-import { Building2Icon, CircleIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  Building2Icon,
+  CircleIcon,
+  Trash2Icon,
+} from "lucide-react";
 import {format} from "date-fns";
 import { DocumentMenu } from "./document-menu";
 import { useRouter } from "next/navigation";
@@ -15,6 +20,7 @@ export const DocumentRow = ({
   document,
 }: DocumentRowProps) => {
     const router=useRouter();
+    const status = document.lifecycleStatus ?? "active";
 
   return (
     <TableRow 
@@ -35,11 +41,21 @@ export const DocumentRow = ({
       </TableCell>
 
       <TableCell className="text-muted-foreground hidden md:flex items-center gap-2">
-        {document.teamRole
-            ? <Building2Icon aria-hidden="true" className="size-4" />
-            : <CircleIcon aria-hidden="true" className="size-4" />
+        {status === "archived"
+            ? <ArchiveIcon aria-hidden="true" className="size-4" />
+            : status === "trashed"
+              ? <Trash2Icon aria-hidden="true" className="size-4" />
+              : document.teamRole
+                ? <Building2Icon aria-hidden="true" className="size-4" />
+                : <CircleIcon aria-hidden="true" className="size-4" />
         }
-        {document.teamRole ? "Shared" : "Private"}
+        {status === "archived"
+          ? "Archived"
+          : status === "trashed"
+            ? "In trash"
+            : document.teamRole
+              ? "Shared"
+              : "Private"}
       </TableCell>
       <TableCell className="text-muted-foreground hidden md:table-cell">
         {format(new Date(document._creationTime), "MM/dd/yyyy")}
@@ -52,6 +68,7 @@ export const DocumentRow = ({
             documentId={document._id}
             title={document.title}
             accessRole={document.accessRole}
+            lifecycleStatus={document.lifecycleStatus ?? "active"}
             onNewTab={()=>window.open(`/documents/${document._id}`,"_blank")}
         />
       </TableCell>

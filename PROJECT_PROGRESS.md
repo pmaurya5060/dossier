@@ -63,7 +63,7 @@
 | P2-02 | Accessibility | COMPLETE | P1-03; P1-04 | Home/editor, toolbar/ruler, dialogs, shared UI primitives | Lint/tsc/test/build/diff pass; targeted color contrast checks | Named controls; keyboard menu/ruler operation; dialog focus return; high-contrast focus rings. Manual screen-reader testing remains unavailable without an authenticated session. |
 | P2-03 | Remove dead code | COMPLETE | P0-01; P1-04 | Home document row/navbar; editor; font-size extension | Lint/tsc/test/build/diff pass | Removed unused imports only; retained uncertain public routes/assets, reusable UI exports, and generated files. |
 | P2-04 | Team sharing and ACL | BLOCKED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Owner/member/non-member, role, unauthenticated, forged-claim, cross-team, and image ACL tests; full lint/tsc/test/build | Server authorizes only from signed Clerk active-organization ID+role claims; requires Clerk Organizations and those claims in the Convex token. Instance configuration is unverified. One organization per document. |
-| P2-05 | Revision/lifecycle features | NOT STARTED | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor | Lifecycle/ACL tests | Scope only after core persistence. |
+| P2-05 | Revision history and document lifecycle | COMPLETE | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor/list UI | Snapshot/restore/lifecycle/owner-role/cross-team/image tests; lint/tsc/test/build/diff | Five-minute edit snapshot cap; last 100 revisions shown. Shared access still depends on the unverified Clerk claims noted under P2-04. |
 | P2-06 | Logging/monitoring | COMPLETE | P0/P1 core | `convex/http.ts`; image route; frontend error handlers; shared logger | Privacy-safe logger tests; lint/tsc/test/build/diff | Caught failures log operation, opaque correlation ID, and generic error type only. Expected Convex errors/cancelled uploads are excluded; Convex platform logs handle uncaught functions. |
 
 ## P3 tasks
@@ -539,6 +539,28 @@ Changed files: `convex/auth.config.ts`, `convex/documents.ts`, `convex/documents
 | `npm run build` | PASS — production build and route generation completed. |
 | `git diff --check` | PASS — no whitespace errors after removing two trailing spaces from the editor navbar. |
 
+## P2-05 revision history and document lifecycle
+
+Implemented on 2026-12-06:
+
+- Added per-document TipTap JSON revisions. Content changes snapshot the prior content at most once per five minutes; no-op autosaves do not add revisions. Restoring a revision snapshots the current content first so the restore can be undone.
+- Snapshots and restored content pass the existing TipTap validator. Restore additionally verifies that all uploaded image asset IDs belong to the document and still exist. Uploaded assets stay attached to the document while revisions may reference them; permanent deletion removes revisions first and deletes storage only when no asset rows still reference it.
+- Added authorized revision listing and restore APIs. Owners and verified team members can view history; owners/editors may restore only while active; viewers cannot restore. Team access is denied for archived/trashed documents using the same fail-closed P2-04 claims.
+- Added owner-only `active` → `archived`/`trashed`, `archived` → `active`/`trashed`, and `trashed` → `active` transitions. Permanent deletion is owner-only and requires the document to be in Trash. Inactive documents remain visible to their owner but are read-only and hidden from team members and the active list.
+- Added active/archived/trash list views, lifecycle actions, a rich read-only revision preview, and restore controls. The editor flushes pending autosaves before lifecycle changes or revision restores; a failed save prevents the action.
+- History contains content snapshots only; title changes are not versioned. The UI displays the latest 100 revisions. There is no automatic Trash expiration; owners must permanently delete items.
+- P2-04 remains blocked pending verification that the deployed Clerk instance issues active-organization ID and role claims. No configuration is assumed; team access continues to fail closed without them.
+
+Changed files: `convex/schema.ts`, `convex/documents.ts`, `convex/documents.test.ts`, `convex/images.ts`, `convex/images.test.ts`, `convex/http.ts`, `src/app/lib/document-access.ts`, `src/app/lib/error-logging.ts`, `src/app/(home)/page.tsx`, `src/app/(home)/documents.table.tsx`, `src/app/(home)/document-row.tsx`, `src/app/(home)/document-menu.tsx`, `src/app/documents/[documentid]/document-page-client.tsx`, `src/app/documents/[documentid]/editor.tsx`, `src/app/documents/[documentid]/editor-extensions.ts`, `src/app/documents/[documentid]/navbar.tsx`, `src/app/documents/[documentid]/revision-history-dialog.tsx`, `src/components/document-lifecycle-dialog.tsx`, and `src/components/remove-dialog.tsx`.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 4 existing warnings in generated Convex files. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 9 test files, 119 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
 ## Current blockers
 
 1. P2-01 final visual verification remains blocked until an authenticated Clerk session with access to a Dossier document is available.
@@ -570,3 +592,4 @@ Changed files: `convex/auth.config.ts`, `convex/documents.ts`, `convex/documents
 | 2026-12-06 | Completed P2-03: removed unused imports from the home document row/navbar, editor, and font-size extension after checking references. Retained potential public routes/assets, shared UI exports, and generated code. Lint, TypeScript, tests, build, and diff checks pass. | Copilot |
 | 2026-12-06 | Completed P2-06: added privacy-safe structured error logs for swallowed frontend/HTTP failures, correlated image uploads with opaque request IDs, suppressed expected Convex errors and cancellations, and relied on Convex platform logs for uncaught function errors. Lint, TypeScript, 104 tests, production build, and diff checks pass. | Copilot |
 | 2026-12-06 | Implemented P2-04 team roles and fail-closed authorization using signed Clerk active-organization claims across documents and images; added sharing/switching UI and ACL tests. Lint, TypeScript, 111 tests, production build, and diff checks pass. P2-04 remains blocked until the deployed Clerk Organizations/token-claim configuration can be verified. | Copilot |
+| 2026-12-06 | Completed P2-05: added throttled TipTap revisions with safe restore and image-reference checks; owner-controlled archive/trash/restore/permanent delete with server ACLs; lifecycle list views and rich revision preview. Lint, TypeScript, 119 tests, production build, and diff checks pass. P2-04's unverified Clerk configuration remains fail-closed. | Copilot |

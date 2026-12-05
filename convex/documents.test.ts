@@ -1322,3 +1322,348 @@ describe("documents.removeById failures", () => {
     ).rejects.toThrow("Document not found");
   });
 });
+
+describe("document revision history", () => {
+  const content = (text: string) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+
+  const createDocument = (t: ReturnType<typeof convexTest>) =>
+    t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Revision test",
+        ownerId: "owner",
+        content: content("Original"),
+      }),
+    );
+
+  it("snapshots changed content at a bounded interval and restores a revision", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const owner = asUser(t, "owner");
+
+    await owner.mutation(api.documents.updateContent, {
+      id: documentId,
+      content: content("First edit"),
+    });
+    await owner.mutation(api.documents.updateContent, {
+      id: documentId,
+      content: content("First edit"),
+    });
+    await owner.mutation(api.documents.updateContent, {
+      id: documentId,
+      content: content("Second edit"),
+    });
+
+    const revisions = await owner.query(api.documents.listRevisions, {
+      id: documentId,
+    });
+    expect(revisions).toHaveLength(1);
+    expect(revisions?.[0]?.content).toEqual(content("Original"));
+
+    await owner.mutation(api.documents.restoreRevision, {
+      id: documentId,
+      revisionId: revisions![0]!._id,
+    });
+
+    const reloaded = await owner.query(api.documents.getById, {
+      id: documentId,
+    });
+    const afterRestoreRevisions = await owner.query(
+      api.documents.listRevisions,
+      { id: documentId },
+    );
+    expect(reloaded?.content).toEqual(content("Original"));
+    expect(afterRestoreRevisions).toHaveLength(2);
+    expect(afterRestoreRevisions?.[0]?.content).toEqual(content("Second edit"));
+  });
+
+  it("allows authorized members to view revisions, but only editors can restore", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const owner = asOrganizationMember(t, "owner", "org-a");
+    await owner.mutation(api.documents.setTeamShare, {
+      id: documentId,
+      role: "editor",
+    });
+    await owner.mutation(api.documents.updateContent, {
+      id: documentId,
+      content: content("Shared edit"),
+    });
+
+    const editor = asOrganizationMember(t, "editor", "org-a");
+    const viewer = asOrganizationMember(t, "viewer", "org-a");
+    const otherTeam = asOrganizationMember(t, "stranger", "org-b");
+    const revisions = await editor.query(api.documents.listRevisions, {
+      id: documentId,
+    });
+
+    expect(revisions).toHaveLength(1);
+    await editor.mutation(api.documents.restoreRevision, {
+      id: documentId,
+      revisionId: revisions![0]!._id,
+    });
+    await owner.mutation(api.documents.setTeamShare, {
+      id: documentId,
+      role: "viewer",
+    });
+    expect(
+      await viewer.query(api.documents.listRevisions, { id: documentId }),
+    ).toHaveLength(2);
+    expect(
+      await otherTeam.query(api.documents.listRevisions, { id: documentId }),
+    ).toBeNull();
+    await expect(
+      viewer.mutation(api.documents.restoreRevision, {
+        id: documentId,
+        revisionId: revisions![0]!._id,
+      }),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      otherTeam.mutation(api.documents.restoreRevision, {
+        id: documentId,
+        revisionId: revisions![0]!._id,
+      }),
+    ).rejects.toThrow("Unauthorized");
+
+    expect(
+      (await editor.query(api.documents.getById, { id: documentId }))?.content,
+    ).toEqual(content("Original"));
+  });
+
+  it("rejects unauthenticated, missing, foreign, and invalid revision restores", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const otherDocumentId = await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Other document",
+        ownerId: "owner",
+        content: content("Other"),
+      }),
+    );
+    const owner = asUser(t, "owner");
+    await owner.mutation(api.documents.updateContent, {
+      id: documentId,
+      content: content("Changed"),
+    });
+    const revisions = await owner.query(api.documents.listRevisions, {
+      id: documentId,
+    });
+    const foreignRevisionId = await t.run((ctx) =>
+      ctx.db.insert("documentRevisions", {
+        documentId: otherDocumentId,
+        content: content("Foreign"),
+        createdAt: Date.now(),
+      }),
+    );
+
+    await expect(
+      t.query(api.documents.listRevisions, { id: documentId }),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      t.mutation(api.documents.restoreRevision, {
+        id: documentId,
+        revisionId: revisions![0]!._id,
+      }),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      owner.mutation(api.documents.restoreRevision, {
+        id: documentId,
+        revisionId: foreignRevisionId,
+      }),
+    ).rejects.toThrow("Revision not found");
+    await expect(
+      owner.mutation(api.documents.restoreRevision, {
+        id: documentId,
+        revisionId: revisions![0]!._id,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects a revision whose stored image reference is missing", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const revisionId = await t.run((ctx) =>
+      ctx.db.insert("documentRevisions", {
+        documentId,
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "image",
+              attrs: { src: "/api/images/missing", assetId: "missing" },
+            },
+          ],
+        },
+        createdAt: Date.now(),
+      }),
+    );
+
+    await expect(
+      asUser(t, "owner").mutation(api.documents.restoreRevision, {
+        id: documentId,
+        revisionId,
+      }),
+    ).rejects.toThrow("Image reference is invalid or unavailable.");
+    expect(
+      (await asUser(t, "owner").query(api.documents.getById, {
+        id: documentId,
+      }))?.content,
+    ).toEqual(content("Original"));
+  });
+});
+
+describe("document lifecycle", () => {
+  const content = (text: string) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+
+  const createDocument = (t: ReturnType<typeof convexTest>) =>
+    t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Lifecycle test",
+        ownerId: "owner",
+        content: content("Original"),
+      }),
+    );
+
+  it("archives, trashes, restores, and filters owner lists without exposing inactive docs to teams", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const owner = asOrganizationMember(t, "owner", "org-a");
+    await owner.mutation(api.documents.setTeamShare, {
+      id: documentId,
+      role: "viewer",
+    });
+
+    await owner.mutation(api.documents.setLifecycleStatus, {
+      id: documentId,
+      status: "archived",
+    });
+    expect(
+      (await owner.query(api.documents.getSorted, { sort: "title-asc" }))
+        .page,
+    ).toHaveLength(0);
+    expect(
+      (
+        await owner.query(api.documents.getSorted, {
+          sort: "title-asc",
+          lifecycle: "archived",
+        })
+      ).page,
+    ).toHaveLength(1);
+
+    const member = asOrganizationMember(t, "member", "org-a");
+    expect(
+      await member.query(api.documents.getById, { id: documentId }),
+    ).toBeNull();
+    await expect(
+      owner.mutation(api.documents.updateContent, {
+        id: documentId,
+        content: content("Archived edit"),
+      }),
+    ).rejects.toThrow("Document is not active");
+
+    await owner.mutation(api.documents.setLifecycleStatus, {
+      id: documentId,
+      status: "trashed",
+    });
+    expect(
+      (
+        await owner.query(api.documents.getSorted, {
+          sort: "title-asc",
+          lifecycle: "trashed",
+        })
+      ).page,
+    ).toHaveLength(1);
+    await expect(
+      owner.mutation(api.documents.setLifecycleStatus, {
+        id: documentId,
+        status: "archived",
+      }),
+    ).rejects.toThrow("Restore the document before changing its state");
+
+    await owner.mutation(api.documents.setLifecycleStatus, {
+      id: documentId,
+      status: "active",
+    });
+    expect(
+      await member.query(api.documents.getById, { id: documentId }),
+    ).toMatchObject({ accessRole: "viewer", lifecycleStatus: "active" });
+  });
+
+  it("restricts lifecycle transitions and permanent deletion to document owners", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t);
+    const owner = asOrganizationMember(t, "owner", "org-a");
+    await owner.mutation(api.documents.setTeamShare, {
+      id: documentId,
+      role: "editor",
+    });
+    const editor = asOrganizationMember(t, "editor", "org-a");
+    const stranger = asOrganizationMember(t, "stranger", "org-b");
+
+    await expect(
+      editor.mutation(api.documents.setLifecycleStatus, {
+        id: documentId,
+        status: "trashed",
+      }),
+    ).rejects.toThrow("Unauthorized");
+    await owner.mutation(api.documents.setTeamShare, {
+      id: documentId,
+      role: "viewer",
+    });
+    await expect(
+      asOrganizationMember(t, "viewer", "org-a").mutation(
+        api.documents.setLifecycleStatus,
+        { id: documentId, status: "archived" },
+      ),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      stranger.mutation(api.documents.setLifecycleStatus, {
+        id: documentId,
+        status: "trashed",
+      }),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      editor.mutation(api.documents.removeById, { id: documentId }),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      owner.mutation(api.documents.removeById, { id: documentId }),
+    ).rejects.toThrow("Move the document to trash first");
+    await expect(
+      t.mutation(api.documents.setLifecycleStatus, {
+        id: documentId,
+        status: "archived",
+      }),
+    ).rejects.toThrow("Unauthorized");
+
+    await owner.mutation(api.documents.setLifecycleStatus, {
+      id: documentId,
+      status: "trashed",
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("documentRevisions", {
+        documentId,
+        content: content("Historical"),
+        createdAt: Date.now(),
+      }),
+    );
+    await owner.mutation(api.documents.removeById, { id: documentId });
+    expect(
+      await owner.query(api.documents.getById, { id: documentId }),
+    ).toBeNull();
+    expect(
+      await t.run((ctx) =>
+        ctx.db
+          .query("documentRevisions")
+          .withIndex("by_document_created_at", (q) =>
+            q.eq("documentId", documentId),
+          )
+          .collect(),
+      ),
+    ).toHaveLength(0);
+  });
+});

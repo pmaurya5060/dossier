@@ -11,11 +11,14 @@ import type { AccessibleDocument } from "@/src/app/lib/document-access"
 import { useSearchParam } from "@/src/hooks/use-search-param"
 import { useDebouncedValue } from "@/src/hooks/use-debounced-value"
 import { logUnexpectedFailure } from "@/src/app/lib/error-logging"
+import type { DocumentLifecycleStatus } from "@/src/app/lib/document-access";
 
 const Home = () => {
   const [searchParam] = useSearchParam("search");
   const searchTerm = useDebouncedValue(searchParam.trim(), 350).trim();
   const [sort, setSort] = useState<DocumentSort>("modified-desc");
+  const [lifecycle, setLifecycle] =
+    useState<DocumentLifecycleStatus>("active");
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -24,11 +27,13 @@ const Home = () => {
       </div>
       <div className="mt-16 p-4">
         <TemplatesGallery />
-        <DocumentsErrorBoundary key={`${searchTerm}:${sort}`}>
+        <DocumentsErrorBoundary key={`${searchTerm}:${sort}:${lifecycle}`}>
           <DocumentResults
             searchTerm={searchTerm || undefined}
             sort={sort}
             onSortChange={setSort}
+            lifecycle={lifecycle}
+            onLifecycleChange={setLifecycle}
           />
         </DocumentsErrorBoundary>
       </div>
@@ -40,16 +45,21 @@ const DocumentResults = ({
   searchTerm,
   sort,
   onSortChange,
+  lifecycle,
+  onLifecycleChange,
 }: {
   searchTerm?: string;
   sort: DocumentSort;
   onSortChange: (sort: DocumentSort) => void;
+  lifecycle: DocumentLifecycleStatus;
+  onLifecycleChange: (status: DocumentLifecycleStatus) => void;
 }) => {
   const [cursor, setCursor] = useState<string | undefined>();
   const [loadedDocuments, setLoadedDocuments] = useState<AccessibleDocument[]>([]);
   const page = useQuery(api.documents.getSorted, {
     searchTerm,
     sort,
+    lifecycle,
     cursor,
   });
   const documents =
@@ -77,6 +87,8 @@ const DocumentResults = ({
       searchTerm={searchTerm}
       sort={sort}
       onSortChange={onSortChange}
+      lifecycle={lifecycle}
+      onLifecycleChange={onLifecycleChange}
       isLoading={page === undefined && cursor === undefined}
       isLoadingMore={page === undefined && cursor !== undefined}
       hasMore={page !== undefined && !page.isDone}

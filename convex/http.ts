@@ -101,7 +101,7 @@ http.route({
     }
 
     const organizationId = getActiveOrganizationId(identity);
-    const accessRole = await ctx.runQuery(internal.images.getDocumentRole, {
+    const accessRole = await ctx.runQuery(internal.images.getDocumentEditRole, {
       documentId,
       subject: identity.subject,
       ...(organizationId ? { organizationId } : {}),

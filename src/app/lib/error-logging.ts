@@ -4,6 +4,8 @@ export type ErrorOperation =
   | "documents.create.template"
   | "documents.create.blank"
   | "documents.delete"
+  | "documents.lifecycle"
+  | "documents.revisions.restore"
   | "documents.share"
   | "documents.load"
   | "documents.list"

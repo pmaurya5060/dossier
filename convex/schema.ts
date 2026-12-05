@@ -13,6 +13,9 @@ export default defineSchema({
     roomId: v.optional(v.string()),
     organizationId: v.optional(v.string()),
     teamRole: v.optional(v.union(v.literal("editor"), v.literal("viewer"))),
+    lifecycleStatus: v.optional(
+      v.union(v.literal("active"), v.literal("archived"), v.literal("trashed")),
+    ),
   })
     .index("by_owner_id", ["ownerId"])
     .index("by_owner_creation_key", ["ownerId", "creationKey"])
@@ -21,6 +24,11 @@ export default defineSchema({
       searchField: "title",
       filterFields: ["ownerId", "organizationId"],
     }),
+  documentRevisions: defineTable({
+    documentId: v.id("documents"),
+    content: v.any(),
+    createdAt: v.number(),
+  }).index("by_document_created_at", ["documentId", "createdAt"]),
   imageAssets: defineTable({
     documentId: v.id("documents"),
     ownerId: v.string(),

@@ -204,6 +204,10 @@ describe("private image storage", () => {
     const response = await upload(t, "user-a", documentId);
     const { assetId } = (await response.json()) as { assetId: string };
 
+    await asUser(t, "user-a").mutation(api.documents.setLifecycleStatus, {
+      id: documentId,
+      status: "trashed",
+    });
     await asUser(t, "user-a").mutation(api.documents.removeById, {
       id: documentId,
     });
@@ -289,5 +293,82 @@ describe("private image storage", () => {
     expect(otherTeamImage.status).toBe(404);
     expect(viewerUpload.status).toBe(404);
     expect(unauthenticatedImage.status).toBe(401);
+  });
+
+  it("keeps revision-referenced images available after restoring old content", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t, "user-a");
+    const uploaded = await upload(t, "user-a", documentId);
+    const { assetId } = (await uploaded.json()) as { assetId: string };
+    const imageContent = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: { src: `/api/images/${assetId}`, assetId },
+        },
+      ],
+    };
+
+    await t.run((ctx) => ctx.db.patch(documentId, { content: imageContent }));
+    await asUser(t, "user-a").mutation(api.documents.updateContent, {
+      id: documentId,
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+    });
+    const revisions = await asUser(t, "user-a").query(
+      api.documents.listRevisions,
+      { id: documentId },
+    );
+    expect(revisions).toHaveLength(1);
+    await asUser(t, "user-a").mutation(api.documents.restoreRevision, {
+      id: documentId,
+      revisionId: revisions![0]!._id,
+    });
+
+    const image = await asUser(t, "user-a").fetch(
+      `/images/get?assetId=${encodeURIComponent(assetId)}`,
+    );
+    const document = await asUser(t, "user-a").query(api.documents.getById, {
+      id: documentId,
+    });
+    expect(document?.content).toEqual(imageContent);
+    expect(image.status).toBe(200);
+  });
+
+  it("blocks team image access and uploads after a document is archived", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t, "user-a");
+    const uploaded = await upload(t, "user-a", documentId);
+    const { assetId } = (await uploaded.json()) as { assetId: string };
+    await asOrganizationMember(t, "user-a", "org-a").mutation(
+      api.documents.setTeamShare,
+      { id: documentId, role: "editor" },
+    );
+    await asOrganizationMember(t, "user-a", "org-a").mutation(
+      api.documents.setLifecycleStatus,
+      { id: documentId, status: "archived" },
+    );
+
+    const editor = asOrganizationMember(t, "editor", "org-a");
+    const teamImage = await editor.fetch(
+      `/images/get?assetId=${encodeURIComponent(assetId)}`,
+    );
+    const ownerImage = await asUser(t, "user-a").fetch(
+      `/images/get?assetId=${encodeURIComponent(assetId)}`,
+    );
+    const uploadResponse = await editor.fetch("/images/upload", {
+      method: "POST",
+      headers: {
+        "Content-Type": "image/gif",
+        "X-Document-Id": documentId,
+      },
+      body: gifBytes,
+    });
+    const ownerUpload = await upload(t, "user-a", documentId);
+
+    expect(teamImage.status).toBe(404);
+    expect(ownerImage.status).toBe(200);
+    expect(uploadResponse.status).toBe(404);
+    expect(ownerUpload.status).toBe(404);
   });
 });

@@ -63,10 +63,10 @@ export const RemoveDialog = ({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+          <AlertDialogTitle>Permanently delete this document?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permenantly delete your
-            document.
+            This permanently removes the document, its revision history, and its images.
+            This action cannot be undone.
           </AlertDialogDescription>
           {errorMessage && (
             <p role="alert" className="text-sm text-red-600">

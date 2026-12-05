@@ -11,10 +11,12 @@ import { logUnexpectedFailure } from "@/src/app/lib/error-logging";
 import {
   canEditDocument,
   type DocumentAccessRole,
+  type DocumentLifecycleStatus,
 } from "@/src/app/lib/document-access";
 import type { Id } from "@/convex/_generated/dataModel";
 import { RenameDialog } from "@/src/components/rename-dialog";
-import { RemoveDialog } from "@/src/components/remove-dialog";
+import { DocumentLifecycleDialog } from "@/src/components/document-lifecycle-dialog";
+import { RevisionHistoryDialog } from "./revision-history-dialog";
 import { blankDocumentTemplate } from "@/src/constants/templates";
 import {
   copySelectedText,
@@ -38,6 +40,7 @@ import {
   from "@/src/components/ui/menubar"
 import {
     Printer,
+    ArchiveIcon,
     FileIcon,
     FileJsonIcon,
     FileTextIcon,
@@ -64,6 +67,8 @@ import {
     AlignJustifyIcon,
     PaintbrushIcon,
     EraserIcon,
+    HistoryIcon,
+    RotateCcwIcon,
 } from "lucide-react";
 
 import { DocumentInput } from "./document-input"
@@ -72,18 +77,30 @@ interface NavbarProps {
   documentId: Id<"documents">;
   title: string;
   accessRole: DocumentAccessRole;
+  lifecycleStatus: DocumentLifecycleStatus;
 }
 
-export const Navbar = ({ documentId, title, accessRole }: NavbarProps) => {
+export const Navbar = ({
+  documentId,
+  title,
+  accessRole,
+  lifecycleStatus,
+}: NavbarProps) => {
     const { editor, saveNow } = useEditorStore();
+    const flushPendingChanges = async () => {
+      await saveNow?.();
+      return useEditorStore.getState().saveStatus === "Saved";
+    };
     const router = useRouter();
-    const canEdit = canEditDocument(accessRole);
+    const canEdit = canEditDocument(accessRole) && lifecycleStatus === "active";
     const isOwner = accessRole === "owner";
     const create = useMutation(api.documents.create);
     const creationInFlight = useRef(false);
     const [documentTitle, setDocumentTitle] = useState(title);
     const [renameOpen, setRenameOpen] = useState(false);
-    const [removeOpen, setRemoveOpen] = useState(false);
+    const [lifecycleTarget, setLifecycleTarget] =
+      useState<DocumentLifecycleStatus | null>(null);
+    const [historyOpen, setHistoryOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [creationError, setCreationError] = useState(false);
     const [failedCreationKey, setFailedCreationKey] = useState<string | null>(null);
@@ -309,9 +326,24 @@ export const Navbar = ({ documentId, title, accessRole }: NavbarProps) => {
                                     Rename
                                 </MenubarItem>}
 
-                                {isOwner && <MenubarItem onSelect={() => setRemoveOpen(true)}>
+                                {isOwner && lifecycleStatus === "active" && <MenubarItem onSelect={() => setLifecycleTarget("archived")}>
+                                    <ArchiveIcon className="size-4 mr-2" />
+                                    Archive
+                                </MenubarItem>}
+
+                                <MenubarItem onSelect={() => setHistoryOpen(true)}>
+                                    <HistoryIcon className="size-4 mr-2" />
+                                    Version history
+                                </MenubarItem>
+
+                                {isOwner && lifecycleStatus !== "active" && <MenubarItem onSelect={() => setLifecycleTarget("active")}>
+                                    <RotateCcwIcon className="size-4 mr-2" />
+                                    Restore
+                                </MenubarItem>}
+
+                                {isOwner && lifecycleStatus === "active" && <MenubarItem onSelect={() => setLifecycleTarget("trashed")}>
                                     <Trash2Icon className="size-4 mr-2" />
-                                    Remove
+                                    Move to trash
                                 </MenubarItem>}
 
                                 <MenubarSeparator />
@@ -585,12 +617,23 @@ export const Navbar = ({ documentId, title, accessRole }: NavbarProps) => {
       onSuccess={setDocumentTitle}
       onReturnFocus={() => documentTitleButtonRef.current?.focus()}
     />}
-    {isOwner && <RemoveDialog
+    {isOwner && lifecycleTarget && <DocumentLifecycleDialog
       documentId={documentId}
-      open={removeOpen}
-      onOpenChange={setRemoveOpen}
+      status={lifecycleTarget}
+      open={lifecycleTarget !== null}
+      onOpenChange={(open) => {
+        if (!open) setLifecycleTarget(null);
+      }}
+      beforeTransition={flushPendingChanges}
       onReturnFocus={() => documentTitleButtonRef.current?.focus()}
     />}
+    <RevisionHistoryDialog
+      documentId={documentId}
+      open={historyOpen}
+      onOpenChange={setHistoryOpen}
+      canRestore={canEdit}
+      beforeRestore={flushPendingChanges}
+    />
     </>
   )
 }

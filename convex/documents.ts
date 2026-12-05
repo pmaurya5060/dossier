@@ -1,4 +1,5 @@
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { ConvexError,v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { validateDocumentContent } from "../src/app/lib/document-content";
@@ -12,6 +13,7 @@ import {
 } from "../src/app/lib/document-access";
 import { getActiveOrganizationId } from "./lib/organization-claims";
 import type { JSONContent } from "@tiptap/core";
+import type { Id } from "./_generated/dataModel";
 
 const getImageAssetIds = (content: JSONContent): string[] => {
   const assetIds: string[] = [];
@@ -27,6 +29,81 @@ const getImageAssetIds = (content: JSONContent): string[] => {
 
 const nextUpdatedAt = (document: { updatedAt?: number; _creationTime: number }) =>
   Math.max(Date.now(), (document.updatedAt ?? document._creationTime) + 1);
+const REVISION_SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
+const lifecycleStatusValidator = v.union(
+  v.literal("active"),
+  v.literal("archived"),
+  v.literal("trashed"),
+);
+type LifecycleStatus = "active" | "archived" | "trashed";
+
+const getLifecycleStatus = (
+  document: { lifecycleStatus?: LifecycleStatus },
+): LifecycleStatus => document.lifecycleStatus ?? "active";
+
+const hasValidImageReferences = async (
+  ctx: MutationCtx,
+  documentId: Id<"documents">,
+  content: JSONContent,
+): Promise<boolean> => {
+  const assetIds = getImageAssetIds(content);
+  if (assetIds.length === 0) return true;
+
+  const assets = await ctx.db
+    .query("imageAssets")
+    .withIndex("by_document_id", (q) => q.eq("documentId", documentId))
+    .collect();
+  for (const assetId of assetIds) {
+    const asset = assets.find((candidate) => candidate._id === assetId);
+    if (!asset || !(await ctx.db.system.get("_storage", asset.storageId))) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const validateImageReferences = async (
+  ctx: MutationCtx,
+  documentId: Id<"documents">,
+  content: JSONContent,
+) => {
+  if (!(await hasValidImageReferences(ctx, documentId, content))) {
+    throw new ConvexError("Image reference is invalid or unavailable.");
+  }
+};
+
+const createRevisionSnapshot = async (
+  ctx: MutationCtx,
+  documentId: Id<"documents">,
+  content: unknown,
+  force = false,
+) => {
+  const validated = validateDocumentContent(content);
+  if (!validated.valid) return;
+  if (!(await hasValidImageReferences(ctx, documentId, validated.content))) {
+    return;
+  }
+
+  const latest = await ctx.db
+    .query("documentRevisions")
+    .withIndex("by_document_created_at", (q) => q.eq("documentId", documentId))
+    .order("desc")
+    .first();
+  const now = Date.now();
+  if (
+    !force &&
+    latest &&
+    now - latest.createdAt < REVISION_SNAPSHOT_INTERVAL_MS
+  ) {
+    return;
+  }
+
+  await ctx.db.insert("documentRevisions", {
+    documentId,
+    content: validated.content,
+    createdAt: Math.max(now, (latest?.createdAt ?? 0) + 1),
+  });
+};
 
 export const create = mutation({
   args: {
@@ -96,6 +173,7 @@ export const create = mutation({
       ownerId: user.subject,
       content: content.content,
       updatedAt: Date.now(),
+      lifecycleStatus: "active",
       ...(creationKey ? { creationKey } : {}),
     });
   },
@@ -156,6 +234,7 @@ type DocumentCursor = {
   sort: DocumentSort;
   value: string | number;
   id: string;
+  lifecycle: LifecycleStatus;
 };
 
 const compareDocumentCursor = (
@@ -176,6 +255,7 @@ export const getSorted = query({
     searchTerm: v.optional(v.string()),
     sort: documentSortValidator,
     cursor: v.optional(v.string()),
+    lifecycle: v.optional(lifecycleStatusValidator),
   },
   handler: async (ctx, args) => {
     const user = await ctx.auth.getUserIdentity();
@@ -191,6 +271,7 @@ export const getSorted = query({
         `Search terms must be ${MAX_DOCUMENT_TITLE_LENGTH} characters or fewer`,
       );
     }
+    const lifecycle = args.lifecycle ?? "active";
 
     let cursor: DocumentCursor | undefined;
     if (args.cursor !== undefined) {
@@ -201,6 +282,8 @@ export const getSorted = query({
           typeof parsed !== "object" ||
           !("sort" in parsed) ||
           parsed.sort !== args.sort ||
+          !("lifecycle" in parsed) ||
+          parsed.lifecycle !== lifecycle ||
           !("value" in parsed) ||
           !("id" in parsed) ||
           typeof parsed.id !== "string" ||
@@ -231,7 +314,10 @@ export const getSorted = query({
           .query("documents")
           .withIndex("by_owner_id", (q) => q.eq("ownerId", user.subject))
           .collect();
-    const teamDocuments = organizationId
+    const activeOwnedDocuments = ownedDocuments.filter(
+      (document) => getLifecycleStatus(document) === lifecycle,
+    );
+    const teamDocuments = lifecycle === "active" && organizationId
       ? searchTerm
         ? await ctx.db
             .query("documents")
@@ -246,9 +332,12 @@ export const getSorted = query({
             )
             .collect()
       : [];
+    const activeTeamDocuments = teamDocuments.filter(
+      (document) => getLifecycleStatus(document) === "active",
+    );
     const visibleDocuments = Array.from(
       new Map(
-        [...ownedDocuments, ...teamDocuments].map((document) => [
+        [...activeOwnedDocuments, ...activeTeamDocuments].map((document) => [
           document._id,
           document,
         ]),
@@ -266,6 +355,7 @@ export const getSorted = query({
       document: (typeof visibleDocuments)[number],
     ): DocumentCursor => ({
       sort: args.sort,
+      lifecycle,
       value: args.sort.startsWith("title-")
         ? document.title
         : (document.updatedAt ?? document._creationTime),
@@ -391,6 +481,117 @@ export const setTeamShare = mutation({
   },
 });
 
+export const listRevisions = query({
+  args: { id: v.id("documents") },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const document = await ctx.db.get(args.id);
+    if (
+      !document ||
+      !getDocumentAccessRole(
+        document,
+        user.subject,
+        getActiveOrganizationId(user),
+      )
+    ) {
+      return null;
+    }
+
+    const revisions = await ctx.db
+      .query("documentRevisions")
+      .withIndex("by_document_created_at", (q) => q.eq("documentId", args.id))
+      .order("desc")
+      .take(100);
+    return revisions.filter((revision) =>
+      validateDocumentContent(revision.content).valid,
+    );
+  },
+});
+
+export const setLifecycleStatus = mutation({
+  args: {
+    id: v.id("documents"),
+    status: lifecycleStatusValidator,
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const document = await ctx.db.get(args.id);
+    if (!document || document.ownerId !== user.subject) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const currentStatus = getLifecycleStatus(document);
+    if (currentStatus === args.status) return;
+    if (currentStatus === "trashed" && args.status !== "active") {
+      throw new ConvexError("Restore the document before changing its state.");
+    }
+
+    await ctx.db.patch(args.id, {
+      lifecycleStatus: args.status,
+      updatedAt: nextUpdatedAt(document),
+    });
+  },
+});
+
+export const restoreRevision = mutation({
+  args: {
+    id: v.id("documents"),
+    revisionId: v.id("documentRevisions"),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const document = await ctx.db.get(args.id);
+    if (!document) {
+      throw new ConvexError("Document not found");
+    }
+    const accessRole = getDocumentAccessRole(
+      document,
+      user.subject,
+      getActiveOrganizationId(user),
+    );
+    if (!canEditDocument(accessRole)) {
+      throw new ConvexError("Unauthorized");
+    }
+    if (getLifecycleStatus(document) !== "active") {
+      throw new ConvexError("Document is not active.");
+    }
+
+    const revision = await ctx.db.get(args.revisionId);
+    if (!revision || revision.documentId !== args.id) {
+      throw new ConvexError("Revision not found");
+    }
+    const content = validateDocumentContent(revision.content);
+    if (!content.valid) {
+      throw new ConvexError("Revision content is invalid.");
+    }
+    await validateImageReferences(ctx, args.id, content.content);
+
+    const currentContent = validateDocumentContent(document.content);
+    if (
+      !currentContent.valid ||
+      JSON.stringify(currentContent.content) !== JSON.stringify(content.content)
+    ) {
+      await createRevisionSnapshot(ctx, args.id, document.content, true);
+      await ctx.db.patch(args.id, {
+        content: content.content,
+        updatedAt: nextUpdatedAt(document),
+      });
+    }
+  },
+});
+
 export const removeById = mutation({
   args: { id: v.id("documents") },
   handler: async (ctx, args) => {
@@ -404,6 +605,17 @@ export const removeById = mutation({
     }
     if (document.ownerId !== user.subject) {
       throw new ConvexError("Unauthorized");
+    }
+    if (getLifecycleStatus(document) !== "trashed") {
+      throw new ConvexError("Move the document to trash first.");
+    }
+
+    const revisions = await ctx.db
+      .query("documentRevisions")
+      .withIndex("by_document_created_at", (q) => q.eq("documentId", args.id))
+      .collect();
+    for (const revision of revisions) {
+      await ctx.db.delete(revision._id);
     }
 
     const assets = await ctx.db
@@ -438,7 +650,6 @@ export const updateById=mutation({
     if(!document){
       throw new ConvexError("Document not found");
     }
-
     const accessRole = getDocumentAccessRole(
       document,
       user.subject,
@@ -446,6 +657,9 @@ export const updateById=mutation({
     );
     if (!canEditDocument(accessRole)) {
       throw new ConvexError("Unauthorized");
+    }
+    if (getLifecycleStatus(document) !== "active") {
+      throw new ConvexError("Document is not active.");
     }
 
     const title = validateDocumentTitle(args.title);
@@ -476,7 +690,6 @@ export const updateContent = mutation({
     if (!document) {
       throw new ConvexError("Document not found");
     }
-
     const accessRole = getDocumentAccessRole(
       document,
       user.subject,
@@ -485,27 +698,23 @@ export const updateContent = mutation({
     if (!canEditDocument(accessRole)) {
       throw new ConvexError("Unauthorized");
     }
+    if (getLifecycleStatus(document) !== "active") {
+      throw new ConvexError("Document is not active.");
+    }
 
     const content = validateDocumentContent(args.content);
     if (!content.valid) {
       throw new ConvexError(content.error);
     }
 
-    const assetIds = getImageAssetIds(content.content);
-    if (assetIds.length > 0) {
-      const assets = await ctx.db
-        .query("imageAssets")
-        .withIndex("by_document_id", (q) => q.eq("documentId", args.id))
-        .collect();
-      for (const assetId of assetIds) {
-        const asset = assets.find(
-          (candidate) =>
-            candidate._id === assetId,
-        );
-        if (!asset || !(await ctx.db.system.get("_storage", asset.storageId))) {
-          throw new ConvexError("Image reference is invalid or unavailable.");
-        }
-      }
+    await validateImageReferences(ctx, args.id, content.content);
+
+    const previousContent = validateDocumentContent(document.content);
+    if (
+      previousContent.valid &&
+      JSON.stringify(previousContent.content) !== JSON.stringify(content.content)
+    ) {
+      await createRevisionSnapshot(ctx, args.id, previousContent.content);
     }
 
     await ctx.db.patch(args.id, {

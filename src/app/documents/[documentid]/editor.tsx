@@ -1,21 +1,10 @@
 "use client";
 
 import {useEditor,EditorContent} from "@tiptap/react";
-import { TaskItem,TaskList } from "@tiptap/extension-list";
-import { TableKit } from '@tiptap/extension-table'
-import Image from '@tiptap/extension-image'
-import StarterKit from "@tiptap/starter-kit";
-import TextAlign from "@tiptap/extension-text-align";
-import Highlight from "@tiptap/extension-highlight";  
-import { TextStyle, FontFamily } from '@tiptap/extension-text-style'
-import { TextStyleKit } from '@tiptap/extension-text-style'
-import { Color } from '@tiptap/extension-text-style';
-import Link from '@tiptap/extension-link'
 import { Ruler } from './ruler';
 
 import { useEditorStore } from '@/store/use-editor-store';
-import { FontSizeExtension } from '@/src/extensions/font-size';
-import { LineHeightExtension } from '@/src/extensions/line-height';
+import { createDocumentEditorExtensions } from "./editor-extensions";
 import type { JSONContent } from '@tiptap/core';
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -24,19 +13,11 @@ import { useEffect, useState } from "react";
 import { DocumentAutosave } from "./document-autosave";
 import type { DocumentAccessRole } from "@/src/app/lib/document-access";
 
-const PersistentImage = Image.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      assetId: { default: null },
-    };
-  },
-});
-
 interface EditorProps {
   documentId: string;
   initialContent: unknown;
   accessRole: DocumentAccessRole;
+  readOnly?: boolean;
 }
 
 const normalizeTipTapDoc = (content: unknown): JSONContent => {
@@ -55,9 +36,10 @@ const normalizeTipTapDoc = (content: unknown): JSONContent => {
   };
 };
 
-export const Editor=({ documentId, initialContent, accessRole }: EditorProps)=>{
+export const Editor=({ documentId, initialContent, accessRole, readOnly = false }: EditorProps)=>{
 
   const {setEditor, setSaveNow, setSaveStatus, setSaveError}=useEditorStore();
+  const isEditable = accessRole !== "viewer" && !readOnly;
   const updateContent = useMutation(api.documents.updateContent);
   const [autosave] = useState(
     () =>
@@ -88,7 +70,7 @@ export const Editor=({ documentId, initialContent, accessRole }: EditorProps)=>{
 
   const editor=useEditor({
     content: normalizeTipTapDoc(initialContent),
-    editable: accessRole !== "viewer",
+    editable: isEditable,
     onCreate({editor}){
       setEditor(editor);
     },
@@ -121,44 +103,13 @@ export const Editor=({ documentId, initialContent, accessRole }: EditorProps)=>{
         "ProseMirror focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset bg-white border border-[#c7c7c7] shadow-sm min-h-[1056px] w-[816px] max-w-full pt-[72px] pb-[72px] cursor-text print:max-w-none",
       },
     },
-    extensions:[
-      StarterKit,
-      FontSizeExtension,
-      LineHeightExtension.configure({
-        types:["heading","paragraph"],
-        defaultLineHeight:"normal"
-      }),
-      Link.configure({
-        openOnClick:false,
-        autolink:true,
-        defaultProtocol:"https",
-      }),
-      TaskItem.configure({
-        nested:true
-      }),
-      TaskList,
-      TableKit.configure({
-        table: { resizable: true },
-      }),
-      TextAlign.configure({
-        types: ["heading", "paragraph"],
-      }),
-      Highlight.configure({
-        multicolor:true,
-      }),
-      PersistentImage,
-      TextStyle, 
-      Color,
-      FontFamily,
-      TextStyleKit,
-
-    ],
+    extensions: createDocumentEditorExtensions(),
   });
   
   return (
     <div className="min-h-full w-full min-w-0 overflow-x-hidden bg-[#f1f3f4] px-2 sm:px-4 print:overflow-visible print:p-0 print:bg-white">
       <div className="w-full min-w-0">
-        <Ruler />
+        {isEditable && <Ruler />}
       </div>
     <div className="flex w-full min-w-0 justify-center py-4 print:py-0 mx-auto print:w-full print:min-w-0">
       <EditorContent editor={editor}/>

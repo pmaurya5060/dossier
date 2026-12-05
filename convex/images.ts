@@ -28,6 +28,31 @@ export const getDocumentRole = internalQuery({
   },
 });
 
+export const getDocumentEditRole = internalQuery({
+  args: {
+    documentId: v.string(),
+    subject: v.string(),
+    organizationId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const documentId = ctx.db.normalizeId("documents", args.documentId);
+    if (!documentId) {
+      return null;
+    }
+
+    const document = await ctx.db.get(documentId);
+    return document &&
+      (document.lifecycleStatus === undefined ||
+        document.lifecycleStatus === "active")
+      ? getDocumentAccessRole(
+          document,
+          args.subject,
+          args.organizationId ?? null,
+        )
+      : null;
+  },
+});
+
 export const register = internalMutation({
   args: {
     documentId: v.string(),
@@ -50,7 +75,9 @@ export const register = internalMutation({
           args.subject,
           args.organizationId ?? null,
         ),
-      )
+      ) ||
+      (document.lifecycleStatus !== undefined &&
+        document.lifecycleStatus !== "active")
     ) {
       throw new Error("Document not found.");
     }
