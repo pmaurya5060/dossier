@@ -20,6 +20,9 @@ const getImageAssetIds = (content: JSONContent): string[] => {
   return assetIds;
 };
 
+const nextUpdatedAt = (document: { updatedAt?: number; _creationTime: number }) =>
+  Math.max(Date.now(), (document.updatedAt ?? document._creationTime) + 1);
+
 export const create = mutation({
   args: {
     title: v.optional(v.string()),
@@ -87,6 +90,7 @@ export const create = mutation({
       title: title.title,
       ownerId: user.subject,
       content: content.content,
+      updatedAt: Date.now(),
       ...(creationKey ? { creationKey } : {}),
     });
   },
@@ -127,6 +131,128 @@ export const get = query({
       .query("documents")
       .withIndex("by_owner_id", (q) => q.eq("ownerId", user.subject))
       .paginate(args.paginationOpts);
+  },
+});
+
+const documentSortValidator = v.union(
+  v.literal("title-asc"),
+  v.literal("title-desc"),
+  v.literal("modified-desc"),
+  v.literal("modified-asc"),
+);
+
+type DocumentSort =
+  | "title-asc"
+  | "title-desc"
+  | "modified-desc"
+  | "modified-asc";
+
+type DocumentCursor = {
+  sort: DocumentSort;
+  value: string | number;
+  id: string;
+};
+
+const compareDocumentCursor = (
+  left: DocumentCursor,
+  right: DocumentCursor,
+): number => {
+  const primary =
+    typeof left.value === "string" && typeof right.value === "string"
+      ? left.value.localeCompare(right.value, "en", { sensitivity: "base" })
+      : Number(left.value) - Number(right.value);
+  const direction =
+    left.sort === "title-desc" || left.sort === "modified-desc" ? -1 : 1;
+  return primary * direction || left.id.localeCompare(right.id);
+};
+
+export const getSorted = query({
+  args: {
+    searchTerm: v.optional(v.string()),
+    sort: documentSortValidator,
+    cursor: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    if (
+      args.searchTerm &&
+      args.searchTerm.length > MAX_DOCUMENT_TITLE_LENGTH
+    ) {
+      throw new ConvexError(
+        `Search terms must be ${MAX_DOCUMENT_TITLE_LENGTH} characters or fewer`,
+      );
+    }
+
+    let cursor: DocumentCursor | undefined;
+    if (args.cursor !== undefined) {
+      try {
+        const parsed: unknown = JSON.parse(args.cursor);
+        if (
+          parsed === null ||
+          typeof parsed !== "object" ||
+          !("sort" in parsed) ||
+          parsed.sort !== args.sort ||
+          !("value" in parsed) ||
+          !("id" in parsed) ||
+          typeof parsed.id !== "string" ||
+          !ctx.db.normalizeId("documents", parsed.id) ||
+          (args.sort.startsWith("title-")
+            ? typeof parsed.value !== "string"
+            : typeof parsed.value !== "number" ||
+              !Number.isFinite(parsed.value))
+        ) {
+          throw new Error("Invalid cursor");
+        }
+        cursor = parsed as DocumentCursor;
+      } catch {
+        throw new ConvexError("Invalid document list cursor");
+      }
+    }
+
+    const searchTerm = args.searchTerm?.trim();
+    const documents = searchTerm
+      ? await ctx.db
+          .query("documents")
+          .withSearchIndex("search_title", (q) =>
+            q.search("title", searchTerm).eq("ownerId", user.subject),
+          )
+          .collect()
+      : await ctx.db
+          .query("documents")
+          .withIndex("by_owner_id", (q) => q.eq("ownerId", user.subject))
+          .collect();
+
+    const getCursor = (document: (typeof documents)[number]): DocumentCursor => ({
+      sort: args.sort,
+      value: args.sort.startsWith("title-")
+        ? document.title
+        : (document.updatedAt ?? document._creationTime),
+      id: document._id,
+    });
+
+    const sorted = documents.sort((left, right) =>
+      compareDocumentCursor(getCursor(left), getCursor(right)),
+    );
+    const remaining = cursor
+      ? sorted.filter((document) =>
+          compareDocumentCursor(getCursor(document), cursor!) > 0,
+        )
+      : sorted;
+    const page = remaining.slice(0, 5);
+    const isDone = remaining.length <= page.length;
+
+    return {
+      page,
+      continueCursor:
+        isDone || page.length === 0
+          ? null
+          : JSON.stringify(getCursor(page[page.length - 1])),
+      isDone,
+    };
   },
 });
 
@@ -208,7 +334,10 @@ export const updateById=mutation({
       throw new ConvexError(title.error);
     }
 
-    return await ctx.db.patch(args.id,{title:title.title});
+    return await ctx.db.patch(args.id, {
+      title: title.title,
+      updatedAt: nextUpdatedAt(document),
+    });
 
   }
 })
@@ -256,6 +385,9 @@ export const updateContent = mutation({
       }
     }
 
-    await ctx.db.patch(args.id, { content: content.content });
+    await ctx.db.patch(args.id, {
+      content: content.content,
+      updatedAt: nextUpdatedAt(document),
+    });
   },
 });

@@ -8,6 +8,7 @@ export default defineSchema({
     // Legacy compatibility only. New and updated documents use content.
     initialContent: v.optional(v.string()),
     ownerId: v.string(),
+    updatedAt: v.optional(v.number()),
     creationKey: v.optional(v.string()),
     roomId: v.optional(v.string()),
     organizationId: v.optional(v.string()),

@@ -2,12 +2,12 @@
 
 **Project:** Dossier  
 **Last updated:** 2026-12-05
-**Overall status:** P0 complete; P1 implementation continues
+**Overall status:** P0 and P1 complete; P2 not started
 
 | Priority | Status |
 |---|---|
 | P0 | COMPLETE |
-| P1 | IN PROGRESS |
+| P1 | COMPLETE |
 | P2 | NOT STARTED |
 | P3 | NOT STARTED |
 
@@ -53,7 +53,7 @@
 | P1-04 | Complete menus/placeholders | COMPLETE | P0-03 through P0-06 | Editor navbar/toolbar; menu action helpers/tests; templates | 5 focused handler tests; lint/tsc/test/build/diff | Wired supported actions; removed inert search/sort controls and explicitly disabled out-of-scope features. |
 | P1-05 | Real image storage | COMPLETE | P0-04 | Editor/toolbar; Convex schema/HTTP actions; private image route | Upload/reload/type/size/authorization/reference tests; lint/tsc/test/build/diff | Convex storage is accessed through authenticated endpoints; only opaque image asset IDs are persisted, never storage IDs or public storage URLs. |
 | P1-06 | Input validation | COMPLETE | P0-04; P0-06 | Convex mutations; shared content/title validators; editor inputs | Boundary/invalid payload/authorization tests; lint/tsc/test/build | Enforce 120-character titles, 512 KiB TipTap JSON, bounded search terms, and safe TipTap structure/attributes. |
-| P1-07 | Sorting/list states | NOT STARTED | P0-02; P1-01 | Home page/table/row; Convex query/schema | Sorting/pagination tests | Include loading/empty/error states. |
+| P1-07 | Sorting/list states | COMPLETE | P0-02; P1-01 | Home page/table; Convex list query/schema/title/content mutations | Sorting/search/pagination/owner/timestamp tests; lint/tsc/test/build | Backend keyset pages sort by title or modification time with document-ID tie ordering; list distinguishes initial/empty/search/error/loading-more/end states. |
 
 ## P2 tasks
 
@@ -416,6 +416,27 @@ Deployment note: deployments using a nonstandard Convex URL host must configure 
 
 **P1-05 status: COMPLETE.**
 
+## P1-07 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- Added title A–Z/Z–A and last-modified newest/oldest controls. The authenticated Convex list query preserves existing title search and sorts matching owner documents before returning stable keyset pages, with document ID as the tie-breaker.
+- New documents receive a server-generated `updatedAt`; owner-authorized rename and content-save mutations advance it monotonically. Existing documents without the optional timestamp sort using their creation time until modified.
+- Added distinct initial loading, empty-list, no-search-results, recoverable query-error/retry, load-more progress, and end-of-list UI states. Search/sort changes restart pagination; loaded pages are appended without duplicate IDs.
+- Added focused tests for all sort directions, sorted search pagination, owner isolation, invalid cursors, and timestamps on title/content updates.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 10 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 8 test files, 101 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+Limitation: sorted pagination currently collects the authenticated user's matching list before sorting and slicing it. This preserves correct sorting and stable cursors across search, but very large document collections may need a denormalized indexed list or migration to avoid full-list scans.
+
+**P1-07 status: COMPLETE.**
+
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
@@ -439,3 +460,4 @@ Deployment note: deployments using a nonstandard Convex URL host must configure 
 | 2026-12-05 | Completed P1-02: supplied canonical TipTap content for all seven templates, persisted/reloaded it through the owner-only create mutation, added owner-scoped idempotent retry, corrected the business-letter asset path, and verified all requested checks (75 tests pass). | Copilot |
 | 2026-12-05 | Completed P1-04: wired editor menu actions, implemented safe plain-text clipboard operations and retryable blank creation, removed inert toolbar controls, clearly disabled out-of-scope placeholders, and verified the requested checks (80 tests pass). Standalone runtime setup was blocked by an npm `lightningcss` file-lock error. | Copilot |
 | 2026-12-05 | Completed P1-05: added authenticated private Convex image upload/serve endpoints, opaque canonical asset references, server-side file validation and size limits, owner checks, retry/progress feedback, deletion cleanup, and upload/privacy/content tests (97 tests pass). All requested verification passed. | Copilot |
+| 2026-12-05 | Completed P1-07: added backend title/modified sorting with stable keyset pagination, owner-safe search, server-maintained update timestamps, list loading/empty/error/pagination states, and sorting/timestamp security tests (101 tests pass). All requested verification passed. | Copilot |

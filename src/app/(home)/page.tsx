@@ -1,17 +1,20 @@
 "use client"
 
 import { Component, type ReactNode } from "react"
-import { usePaginatedQuery } from "convex/react"
+import { useQuery } from "convex/react"
+import { useState } from "react"
 import { Navbar } from "./navbar"
 import { TemplatesGallery } from "./templates-gallery"
 import { api } from "../../../convex/_generated/api"
-import { DocumentsTable } from "./documents.table"
+import { DocumentsTable, type DocumentSort } from "./documents.table"
+import type { Doc } from "../../../convex/_generated/dataModel"
 import { useSearchParam } from "@/src/hooks/use-search-param"
 import { useDebouncedValue } from "@/src/hooks/use-debounced-value"
 
 const Home = () => {
   const [searchParam] = useSearchParam("search");
   const searchTerm = useDebouncedValue(searchParam.trim(), 350).trim();
+  const [sort, setSort] = useState<DocumentSort>("modified-desc");
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -20,26 +23,63 @@ const Home = () => {
       </div>
       <div className="mt-16 p-4">
         <TemplatesGallery />
-        <DocumentsErrorBoundary key={searchTerm}>
-          <DocumentResults searchTerm={searchTerm || undefined} />
+        <DocumentsErrorBoundary key={`${searchTerm}:${sort}`}>
+          <DocumentResults
+            searchTerm={searchTerm || undefined}
+            sort={sort}
+            onSortChange={setSort}
+          />
         </DocumentsErrorBoundary>
       </div>
     </div>
   )
 }
 
-const DocumentResults = ({ searchTerm }: { searchTerm?: string }) => {
-  const { results, status, loadMore } = usePaginatedQuery(
-    api.documents.get,
-    { searchTerm },
-    { initialNumItems: 5 },
-  );
+const DocumentResults = ({
+  searchTerm,
+  sort,
+  onSortChange,
+}: {
+  searchTerm?: string;
+  sort: DocumentSort;
+  onSortChange: (sort: DocumentSort) => void;
+}) => {
+  const [cursor, setCursor] = useState<string | undefined>();
+  const [loadedDocuments, setLoadedDocuments] = useState<Doc<"documents">[]>([]);
+  const page = useQuery(api.documents.getSorted, {
+    searchTerm,
+    sort,
+    cursor,
+  });
+  const documents =
+    cursor === undefined
+      ? page?.page ?? []
+      : Array.from(
+          new Map(
+            [...loadedDocuments, ...(page?.page ?? [])].map((document) => [
+              document._id,
+              document,
+            ]),
+          ).values(),
+        );
+
+  const loadMore = () => {
+    if (page?.continueCursor) {
+      setLoadedDocuments(documents);
+      setCursor(page.continueCursor);
+    }
+  };
 
   return (
     <DocumentsTable
-      documents={results}
+      documents={documents}
+      searchTerm={searchTerm}
+      sort={sort}
+      onSortChange={onSortChange}
+      isLoading={page === undefined && cursor === undefined}
+      isLoadingMore={page === undefined && cursor !== undefined}
+      hasMore={page !== undefined && !page.isDone}
       loadMore={loadMore}
-      status={status}
     />
   );
 };

@@ -322,6 +322,139 @@ describe("documents.get title search", () => {
   });
 });
 
+describe("documents.getSorted", () => {
+  it("sorts by title and modification time with stable paginated results", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      for (const [title, updatedAt] of [
+        ["Delta", 60],
+        ["Bravo", 10],
+        ["Foxtrot", 50],
+        ["Alpha", 20],
+        ["Echo", 40],
+        ["Charlie", 30],
+        ["Alpha", 20],
+      ] as const) {
+        await ctx.db.insert("documents", {
+          title,
+          ownerId: "user-a",
+          updatedAt,
+        });
+      }
+      await ctx.db.insert("documents", {
+        title: "Private newest",
+        ownerId: "user-b",
+        updatedAt: 100,
+      });
+    });
+
+    const alice = asUser(t, "user-a");
+    const firstTitlePage = await alice.query(api.documents.getSorted, {
+      sort: "title-asc",
+    });
+    const secondTitlePage = await alice.query(api.documents.getSorted, {
+      sort: "title-asc",
+      cursor: firstTitlePage.continueCursor ?? undefined,
+    });
+    const firstByModified = await alice.query(api.documents.getSorted, {
+      sort: "modified-desc",
+    });
+    const firstOldest = await alice.query(api.documents.getSorted, {
+      sort: "modified-asc",
+    });
+    const firstTitleDescending = await alice.query(api.documents.getSorted, {
+      sort: "title-desc",
+    });
+
+    const titlePages = [...firstTitlePage.page, ...secondTitlePage.page];
+    expect(titlePages.map((document) => document.title)).toEqual([
+      "Alpha",
+      "Alpha",
+      "Bravo",
+      "Charlie",
+      "Delta",
+      "Echo",
+      "Foxtrot",
+    ]);
+    expect(new Set(titlePages.map((document) => document._id)).size).toBe(7);
+    expect(firstTitlePage.isDone).toBe(false);
+    expect(secondTitlePage.isDone).toBe(true);
+    expect(firstByModified.page.map((document) => document.updatedAt)).toEqual([
+      60, 50, 40, 30, 20,
+    ]);
+    expect(firstOldest.page.map((document) => document.updatedAt)).toEqual([
+      10, 20, 20, 30, 40,
+    ]);
+    expect(firstTitleDescending.page.map((document) => document.title)).toEqual([
+      "Foxtrot",
+      "Echo",
+      "Delta",
+      "Charlie",
+      "Bravo",
+    ]);
+    expect(titlePages.every((document) => document.ownerId === "user-a")).toBe(
+      true,
+    );
+  });
+
+  it("keeps search owner-scoped while sorting across pages", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      for (let index = 1; index <= 6; index += 1) {
+        await ctx.db.insert("documents", {
+          title: `Project ${String(index).padStart(2, "0")}`,
+          ownerId: "user-a",
+          updatedAt: index,
+        });
+      }
+      await ctx.db.insert("documents", {
+        title: "Project private",
+        ownerId: "user-b",
+        updatedAt: 100,
+      });
+    });
+
+    const alice = asUser(t, "user-a");
+    const firstPage = await alice.query(api.documents.getSorted, {
+      sort: "title-asc",
+      searchTerm: "proj",
+    });
+    const secondPage = await alice.query(api.documents.getSorted, {
+      sort: "title-asc",
+      searchTerm: "proj",
+      cursor: firstPage.continueCursor ?? undefined,
+    });
+    const results = [...firstPage.page, ...secondPage.page];
+
+    expect(results.map((document) => document.title)).toEqual([
+      "Project 01",
+      "Project 02",
+      "Project 03",
+      "Project 04",
+      "Project 05",
+      "Project 06",
+    ]);
+    expect(results.every((document) => document.ownerId === "user-a")).toBe(
+      true,
+    );
+    expect(secondPage.isDone).toBe(true);
+  });
+
+  it("requires authentication and rejects invalid cursors", async () => {
+    const t = convexTest(schema, modules);
+
+    await expect(
+      t.query(api.documents.getSorted, { sort: "title-asc" }),
+    ).rejects.toThrow("Unauthorized");
+    await expect(
+      asUser(t, "user-a").query(api.documents.getSorted, {
+        sort: "title-asc",
+        cursor: "not-json",
+      }),
+    ).rejects.toThrow("Invalid document list cursor");
+  });
+});
+
 describe("documents.getById", () => {
   it("allows the owner to retrieve their document", async () => {
     const t = convexTest(schema, modules);
@@ -813,6 +946,43 @@ describe("documents.updateById", () => {
       id: documentId,
     });
     expect(reloaded?.title).toBe("Project brief");
+  });
+
+  it("updates the modification timestamp on title and content changes", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await t.run((ctx) =>
+      ctx.db.insert("documents", {
+        title: "Original title",
+        ownerId: "user-a",
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph" }],
+        },
+        updatedAt: 1,
+      }),
+    );
+    const alice = asUser(t, "user-a");
+
+    await alice.mutation(api.documents.updateById, {
+      id: documentId,
+      title: "Renamed",
+    });
+    const afterRename = await alice.query(api.documents.getById, {
+      id: documentId,
+    });
+    expect(afterRename?.updatedAt).toBeGreaterThan(1);
+
+    await alice.mutation(api.documents.updateContent, {
+      id: documentId,
+      content: {
+        type: "doc",
+        content: [{ type: "paragraph" }],
+      },
+    });
+    const afterEdit = await alice.query(api.documents.getById, {
+      id: documentId,
+    });
+    expect(afterEdit?.updatedAt).toBeGreaterThan(afterRename!.updatedAt!);
   });
 
   it("accepts a title exactly at the 120-character limit", async () => {
