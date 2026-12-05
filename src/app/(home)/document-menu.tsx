@@ -1,28 +1,33 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { MoreVertical,ExternalLinkIcon,TrashIcon,FilePenIcon } from "lucide-react";
+import { MoreVertical,ExternalLinkIcon,TrashIcon,FilePenIcon,Share2Icon } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { DropdownMenu, DropdownMenuItem,DropdownMenuContent,DropdownMenuTrigger } from "@/src/components/ui/dropdown-menu";
 import { RemoveDialog } from "@/src/components/remove-dialog";
 import {RenameDialog} from "@/src/components/rename-dialog"
+import { ShareDialog } from "@/src/components/share-dialog";
+import type { DocumentAccessRole } from "@/src/app/lib/document-access";
 
 import { Id } from "@/convex/_generated/dataModel";
 
 interface DocumentMenuProps{
     documentId:Id<"documents">;
     title:string;
+    accessRole: DocumentAccessRole;
     onNewTab:(id:Id<"documents">)=>void;
 };
 
 export const DocumentMenu=({
     documentId,
     title,
+    accessRole,
     onNewTab}
     :DocumentMenuProps)=>{
     const [menuOpen, setMenuOpen] = useState(false);
     const [renameOpen, setRenameOpen] = useState(false);
     const [removeOpen, setRemoveOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
     const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
     const returnFocus = () => {
@@ -52,7 +57,7 @@ export const DocumentMenu=({
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
             >
-                <DropdownMenuItem
+                {accessRole !== "viewer" && <DropdownMenuItem
                     onPointerDown={(e) => e.preventDefault()}
                     onSelect={(e) => {
                         e.preventDefault();
@@ -62,8 +67,19 @@ export const DocumentMenu=({
                 >
                     <FilePenIcon/>
                     Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem
+                </DropdownMenuItem>}
+                {accessRole === "owner" && <DropdownMenuItem
+                    onPointerDown={(e) => e.preventDefault()}
+                    onSelect={(e) => {
+                        e.preventDefault();
+                        setMenuOpen(false);
+                        setShareOpen(true);
+                    }}
+                >
+                    <Share2Icon/>
+                    Share
+                </DropdownMenuItem>}
+                {accessRole === "owner" && <DropdownMenuItem
                     onPointerDown={(e) => e.preventDefault()}
                     onSelect={(e) => {
                         e.preventDefault();
@@ -73,7 +89,7 @@ export const DocumentMenu=({
                 >
                     <TrashIcon/>
                     Remove
-                </DropdownMenuItem>
+                </DropdownMenuItem>}
                 <DropdownMenuItem
                     onPointerDown={(e) => e.preventDefault()}
                     onSelect={() => onNewTab(documentId)}
@@ -83,19 +99,24 @@ export const DocumentMenu=({
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
-        <RenameDialog
+        {accessRole !== "viewer" && <RenameDialog
             documentId={documentId}
             initialTitle={title}
             open={renameOpen}
             onOpenChange={setRenameOpen}
             onReturnFocus={returnFocus}
-        />
-        <RemoveDialog
+        />}
+        {accessRole === "owner" && <RemoveDialog
             documentId={documentId}
             open={removeOpen}
             onOpenChange={setRemoveOpen}
             onReturnFocus={returnFocus}
-        />
+        />}
+        {accessRole === "owner" && <ShareDialog
+            documentId={documentId}
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+        />}
         </>
     )
 }

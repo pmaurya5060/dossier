@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SearchInput } from "./search-input";
-import { UserButton } from "@clerk/nextjs";
+import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 
 export const Navbar = () => {
   return (
@@ -15,7 +15,8 @@ export const Navbar = () => {
         <SearchInput />
       </div>
 
-      <div className="justify-self-end">
+      <div className="flex items-center gap-2 justify-self-end">
+        <OrganizationSwitcher hidePersonal />
         <UserButton />
       </div>
     </nav>

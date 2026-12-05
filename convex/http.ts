@@ -10,6 +10,8 @@ import {
   logUnexpectedFailure,
   resolveCorrelationId,
 } from "../src/app/lib/error-logging";
+import { canEditDocument } from "../src/app/lib/document-access";
+import { getActiveOrganizationId } from "./lib/organization-claims";
 import type { Id } from "./_generated/dataModel";
 
 const http = httpRouter();
@@ -98,11 +100,13 @@ http.route({
       return jsonResponse(request, "The document is required.", 400, correlationId);
     }
 
-    const ownsDocument = await ctx.runQuery(internal.images.isDocumentOwned, {
+    const organizationId = getActiveOrganizationId(identity);
+    const accessRole = await ctx.runQuery(internal.images.getDocumentRole, {
       documentId,
-      ownerId: identity.subject,
+      subject: identity.subject,
+      ...(organizationId ? { organizationId } : {}),
     });
-    if (!ownsDocument) {
+    if (!canEditDocument(accessRole)) {
       return jsonResponse(request, "Document not found or access denied.", 404, correlationId);
     }
 
@@ -145,7 +149,8 @@ http.route({
     try {
       assetId = await ctx.runMutation(internal.images.register, {
         documentId,
-        ownerId: identity.subject,
+        subject: identity.subject,
+        ...(organizationId ? { organizationId } : {}),
         storageId: storageId as Id<"_storage">,
       });
     } catch (error) {
@@ -184,9 +189,11 @@ http.route({
       return new Response("Image not found", { status: 404 });
     }
 
-    const asset = await ctx.runQuery(internal.images.getForOwner, {
+    const organizationId = getActiveOrganizationId(identity);
+    const asset = await ctx.runQuery(internal.images.getForAccess, {
       assetId,
-      ownerId: identity.subject,
+      subject: identity.subject,
+      ...(organizationId ? { organizationId } : {}),
     });
     if (!asset) {
       return new Response("Image not found", { status: 404 });

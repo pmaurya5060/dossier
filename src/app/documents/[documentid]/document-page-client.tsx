@@ -76,20 +76,22 @@ const AuthorizedDocumentPage = ({ documentId }: DocumentPageClientProps) => {
 
   return (
     <div className="min-h-screen bg-[#f1f3f4]">
-      <div className="fixed top-0 left-0 right-0 z-10 flex h-36 flex-col gap-y-1 bg-[#FAFBFD] px-2 py-1 sm:px-4 sm:py-2 xl:h-28 xl:gap-y-1 xl:py-1 print:hidden">
+      <div className={`fixed top-0 left-0 right-0 z-10 flex flex-col gap-y-1 bg-[#FAFBFD] px-2 py-1 sm:px-4 sm:py-2 print:hidden ${document.accessRole === "viewer" ? "h-16" : "h-36 xl:h-28 xl:gap-y-1 xl:py-1"}`}>
         <Navbar
           key={`${documentId}:${document.title}`}
           documentId={documentId as Id<"documents">}
           title={document.title}
+          accessRole={document.accessRole}
         />
-        <Toolbar documentId={documentId} />
+        {document.accessRole !== "viewer" && <Toolbar documentId={documentId} />}
       </div>
 
-      <div className="pt-36 xl:py-28.5 print:py-0">
+      <div className={document.accessRole === "viewer" ? "pt-16 print:py-0" : "pt-36 xl:py-28.5 print:py-0"}>
         <Editor
           key={documentId}
           documentId={documentId}
           initialContent={document.content}
+          accessRole={document.accessRole}
         />
       </div>
     </div>

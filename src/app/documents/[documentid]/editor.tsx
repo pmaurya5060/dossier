@@ -22,6 +22,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useEffect, useState } from "react";
 import { DocumentAutosave } from "./document-autosave";
+import type { DocumentAccessRole } from "@/src/app/lib/document-access";
 
 const PersistentImage = Image.extend({
   addAttributes() {
@@ -35,6 +36,7 @@ const PersistentImage = Image.extend({
 interface EditorProps {
   documentId: string;
   initialContent: unknown;
+  accessRole: DocumentAccessRole;
 }
 
 const normalizeTipTapDoc = (content: unknown): JSONContent => {
@@ -53,7 +55,7 @@ const normalizeTipTapDoc = (content: unknown): JSONContent => {
   };
 };
 
-export const Editor=({ documentId, initialContent }: EditorProps)=>{
+export const Editor=({ documentId, initialContent, accessRole }: EditorProps)=>{
 
   const {setEditor, setSaveNow, setSaveStatus, setSaveError}=useEditorStore();
   const updateContent = useMutation(api.documents.updateContent);
@@ -86,6 +88,7 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
 
   const editor=useEditor({
     content: normalizeTipTapDoc(initialContent),
+    editable: accessRole !== "viewer",
     onCreate({editor}){
       setEditor(editor);
     },

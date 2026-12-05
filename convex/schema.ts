@@ -12,6 +12,7 @@ export default defineSchema({
     creationKey: v.optional(v.string()),
     roomId: v.optional(v.string()),
     organizationId: v.optional(v.string()),
+    teamRole: v.optional(v.union(v.literal("editor"), v.literal("viewer"))),
   })
     .index("by_owner_id", ["ownerId"])
     .index("by_owner_creation_key", ["ownerId", "creationKey"])

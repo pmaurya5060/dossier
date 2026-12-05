@@ -7,7 +7,7 @@ import { Navbar } from "./navbar"
 import { TemplatesGallery } from "./templates-gallery"
 import { api } from "../../../convex/_generated/api"
 import { DocumentsTable, type DocumentSort } from "./documents.table"
-import type { Doc } from "../../../convex/_generated/dataModel"
+import type { AccessibleDocument } from "@/src/app/lib/document-access"
 import { useSearchParam } from "@/src/hooks/use-search-param"
 import { useDebouncedValue } from "@/src/hooks/use-debounced-value"
 import { logUnexpectedFailure } from "@/src/app/lib/error-logging"
@@ -46,7 +46,7 @@ const DocumentResults = ({
   onSortChange: (sort: DocumentSort) => void;
 }) => {
   const [cursor, setCursor] = useState<string | undefined>();
-  const [loadedDocuments, setLoadedDocuments] = useState<Doc<"documents">[]>([]);
+  const [loadedDocuments, setLoadedDocuments] = useState<AccessibleDocument[]>([]);
   const page = useQuery(api.documents.getSorted, {
     searchTerm,
     sort,

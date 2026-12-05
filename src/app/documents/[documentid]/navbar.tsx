@@ -8,6 +8,10 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useEditorStore } from "@/store/use-editor-store";
 import { logUnexpectedFailure } from "@/src/app/lib/error-logging";
+import {
+  canEditDocument,
+  type DocumentAccessRole,
+} from "@/src/app/lib/document-access";
 import type { Id } from "@/convex/_generated/dataModel";
 import { RenameDialog } from "@/src/components/rename-dialog";
 import { RemoveDialog } from "@/src/components/remove-dialog";
@@ -67,11 +71,14 @@ import { DocumentInput } from "./document-input"
 interface NavbarProps {
   documentId: Id<"documents">;
   title: string;
+  accessRole: DocumentAccessRole;
 }
 
-export const Navbar = ({ documentId, title }: NavbarProps) => {
+export const Navbar = ({ documentId, title, accessRole }: NavbarProps) => {
     const { editor, saveNow } = useEditorStore();
     const router = useRouter();
+    const canEdit = canEditDocument(accessRole);
+    const isOwner = accessRole === "owner";
     const create = useMutation(api.documents.create);
     const creationInFlight = useRef(false);
     const [documentTitle, setDocumentTitle] = useState(title);
@@ -256,7 +263,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                 {/*Document title*/}
                 <DocumentInput
                     title={documentTitle}
-                    onRename={() => setRenameOpen(true)}
+                    onRename={canEdit ? () => setRenameOpen(true) : undefined}
                     buttonRef={documentTitleButtonRef}
                 />
                 {/*MenuBar*/}
@@ -272,7 +279,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                     </MenubarSubTrigger>
 
                                     <MenubarSubContent>
-                                    <MenubarItem onClick={onSaveDocument}>
+                                    <MenubarItem disabled={!canEdit} onClick={onSaveDocument}>
                                         <FileJsonIcon className="size-4 mr-2" />
                                         Save document
                                     </MenubarItem>
@@ -297,15 +304,15 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
 
                                 <MenubarSeparator />
 
-                                <MenubarItem onSelect={() => setRenameOpen(true)}>
+                                {canEdit && <MenubarItem onSelect={() => setRenameOpen(true)}>
                                     <FilePenIcon className="size-4 mr-2" />
                                     Rename
-                                </MenubarItem>
+                                </MenubarItem>}
 
-                                <MenubarItem onSelect={() => setRemoveOpen(true)}>
+                                {isOwner && <MenubarItem onSelect={() => setRemoveOpen(true)}>
                                     <Trash2Icon className="size-4 mr-2" />
                                     Remove
-                                </MenubarItem>
+                                </MenubarItem>}
 
                                 <MenubarSeparator />
 
@@ -319,7 +326,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
 
 
                         <MenubarMenu>
-                            <MenubarTrigger className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto"> 
+                            <MenubarTrigger disabled={!canEdit} className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto">
                             Edit</MenubarTrigger>
                             <MenubarContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto">
                                 <MenubarItem disabled={!editor?.can().undo()} onClick={onUndo}>
@@ -362,7 +369,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
 
 
                         <MenubarMenu>
-                            <MenubarTrigger className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto"> 
+                            <MenubarTrigger disabled={!canEdit} className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto">
                             Insert</MenubarTrigger>
                             <MenubarContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto">
                                 <MenubarItem onClick={insertImage}>
@@ -413,7 +420,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
 
 
                         <MenubarMenu>
-                            <MenubarTrigger className="text-sm font-normal py-0.5 px-[7px] rounded-sm hover:bg-muted h-auto">
+                            <MenubarTrigger disabled={!canEdit} className="text-sm font-normal py-0.5 px-[7px] rounded-sm hover:bg-muted h-auto">
                                 Format
                             </MenubarTrigger>
 
@@ -570,20 +577,20 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
           )}
         </div>
     </nav>
-    <RenameDialog
+    {canEdit && <RenameDialog
       documentId={documentId}
       initialTitle={documentTitle}
       open={renameOpen}
       onOpenChange={setRenameOpen}
       onSuccess={setDocumentTitle}
       onReturnFocus={() => documentTitleButtonRef.current?.focus()}
-    />
-    <RemoveDialog
+    />}
+    {isOwner && <RemoveDialog
       documentId={documentId}
       open={removeOpen}
       onOpenChange={setRemoveOpen}
       onReturnFocus={() => documentTitleButtonRef.current?.focus()}
-    />
+    />}
     </>
   )
 }

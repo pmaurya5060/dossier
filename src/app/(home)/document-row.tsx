@@ -1,14 +1,14 @@
 import { TableCell,TableRow } from "@/src/components/ui/table"
 import { SiGoogledocs } from "react-icons/si"
-import { Doc } from "@/convex/_generated/dataModel"
 import { Building2Icon, CircleIcon } from "lucide-react";
 import {format} from "date-fns";
 import { DocumentMenu } from "./document-menu";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import type { AccessibleDocument } from "@/src/app/lib/document-access";
 
 interface DocumentRowProps {
-  document: Doc<"documents">;
+  document: AccessibleDocument;
 }
 
 export const DocumentRow = ({
@@ -35,11 +35,11 @@ export const DocumentRow = ({
       </TableCell>
 
       <TableCell className="text-muted-foreground hidden md:flex items-center gap-2">
-        {document.organizationId 
+        {document.teamRole
             ? <Building2Icon aria-hidden="true" className="size-4" />
             : <CircleIcon aria-hidden="true" className="size-4" />
         }
-        {document.organizationId ? "Shared" : "Private"}
+        {document.teamRole ? "Shared" : "Private"}
       </TableCell>
       <TableCell className="text-muted-foreground hidden md:table-cell">
         {format(new Date(document._creationTime), "MM/dd/yyyy")}
@@ -51,6 +51,7 @@ export const DocumentRow = ({
         <DocumentMenu
             documentId={document._id}
             title={document.title}
+            accessRole={document.accessRole}
             onNewTab={()=>window.open(`/documents/${document._id}`,"_blank")}
         />
       </TableCell>

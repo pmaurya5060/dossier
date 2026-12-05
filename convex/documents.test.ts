@@ -24,6 +24,18 @@ const asUser = (t: ReturnType<typeof convexTest>, subject: string) =>
     tokenIdentifier: `https://test.clerk.accounts.dev|${subject}`,
   });
 
+const asOrganizationMember = (
+  t: ReturnType<typeof convexTest>,
+  subject: string,
+  organizationId: string,
+) =>
+  t.withIdentity({
+    subject,
+    issuer: "https://test.clerk.accounts.dev",
+    tokenIdentifier: `https://test.clerk.accounts.dev|${subject}`,
+    o: { id: organizationId, rol: "member" },
+  });
+
 const pagination = (numItems: number, cursor: string | null = null) => ({
   numItems,
   cursor,
@@ -1047,6 +1059,200 @@ describe("documents.updateById", () => {
 describe("saveDocumentTitle", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe("team document access", () => {
+    const createDocument = (t: ReturnType<typeof convexTest>) =>
+      t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Team document",
+          ownerId: "owner",
+          content: { type: "doc", content: [{ type: "paragraph" }] },
+        }),
+      );
+
+    it("shares to a verified active organization with viewer access", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await createDocument(t);
+
+      await asOrganizationMember(t, "owner", "org-a").mutation(
+        api.documents.setTeamShare,
+        { id: documentId, role: "viewer" },
+      );
+
+      const viewer = asOrganizationMember(t, "member-a", "org-a");
+      const document = await viewer.query(api.documents.getById, {
+        id: documentId,
+      });
+      const list = await viewer.query(api.documents.getSorted, {
+        sort: "title-asc",
+      });
+      const ownerDocument = await asUser(t, "owner").query(
+        api.documents.getById,
+        { id: documentId },
+      );
+
+      expect(document).toMatchObject({ _id: documentId, accessRole: "viewer" });
+      expect(list.page).toContainEqual(
+        expect.objectContaining({ _id: documentId, accessRole: "viewer" }),
+      );
+      expect(ownerDocument).toMatchObject({ accessRole: "owner" });
+    });
+
+    it("allows editors to change content and titles but not share or delete", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await createDocument(t);
+
+      await asOrganizationMember(t, "owner", "org-a").mutation(
+        api.documents.setTeamShare,
+        { id: documentId, role: "editor" },
+      );
+
+      const editor = asOrganizationMember(t, "editor", "org-a");
+      await editor.mutation(api.documents.updateById, {
+        id: documentId,
+        title: "Edited by team member",
+      });
+      await editor.mutation(api.documents.updateContent, {
+        id: documentId,
+        content: { type: "doc", content: [{ type: "paragraph" }] },
+      });
+
+      await expect(
+        editor.mutation(api.documents.setTeamShare, {
+          id: documentId,
+          role: "viewer",
+        }),
+      ).rejects.toThrow("Unauthorized");
+      await expect(
+        editor.query(api.documents.getTeamShare, { id: documentId }),
+      ).rejects.toThrow("Unauthorized");
+      await expect(
+        editor.mutation(api.documents.removeById, { id: documentId }),
+      ).rejects.toThrow("Unauthorized");
+      expect(
+        await editor.query(api.documents.getById, { id: documentId }),
+      ).toMatchObject({ accessRole: "editor", title: "Edited by team member" });
+    });
+
+    it("denies viewers writes and rejects access from another organization", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await createDocument(t);
+
+      await asOrganizationMember(t, "owner", "org-a").mutation(
+        api.documents.setTeamShare,
+        { id: documentId, role: "viewer" },
+      );
+
+      const viewer = asOrganizationMember(t, "viewer", "org-a");
+      await expect(
+        viewer.mutation(api.documents.updateById, {
+          id: documentId,
+          title: "Not allowed",
+        }),
+      ).rejects.toThrow("Unauthorized");
+      await expect(
+        viewer.mutation(api.documents.updateContent, {
+          id: documentId,
+          content: { type: "doc", content: [{ type: "paragraph" }] },
+        }),
+      ).rejects.toThrow("Unauthorized");
+      await expect(
+        viewer.mutation(api.documents.removeById, { id: documentId }),
+      ).rejects.toThrow("Unauthorized");
+
+      const otherTeam = asOrganizationMember(t, "member-b", "org-b");
+      expect(
+        await otherTeam.query(api.documents.getById, { id: documentId }),
+      ).toBeNull();
+      expect(
+        (await otherTeam.query(api.documents.getSorted, { sort: "title-asc" }))
+          .page,
+      ).toEqual([]);
+      const incompleteOrganizationClaim = t.withIdentity({
+        subject: "member-c",
+        issuer: "https://test.clerk.accounts.dev",
+        tokenIdentifier: "https://test.clerk.accounts.dev|member-c",
+        o: { id: "org-a" },
+      });
+      expect(
+        await incompleteOrganizationClaim.query(api.documents.getById, {
+          id: documentId,
+        }),
+      ).toBeNull();
+    });
+
+    it("does not grant access from organizationId alone or client-supplied org IDs", async () => {
+      const t = convexTest(schema, modules);
+      const sharedDocumentId = await createDocument(t);
+      const legacyTaggedId = await t.run((ctx) =>
+        ctx.db.insert("documents", {
+          title: "Legacy organization tag",
+          ownerId: "another-owner",
+          organizationId: "org-a",
+        }),
+      );
+
+      await asOrganizationMember(t, "owner", "org-a").mutation(
+        api.documents.setTeamShare,
+        { id: sharedDocumentId, role: "viewer" },
+      );
+      expect(
+        await asOrganizationMember(t, "member-a", "org-a").query(
+          api.documents.getById,
+          { id: legacyTaggedId },
+        ),
+      ).toBeNull();
+      await expect(
+        asOrganizationMember(t, "owner", "org-a").mutation(
+          api.documents.setTeamShare,
+          {
+          id: sharedDocumentId,
+          role: "editor",
+          organizationId: "org-b",
+          } as never,
+        ),
+      ).rejects.toThrow();
+    });
+
+    it("requires authentication and an active verified organization to share", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await createDocument(t);
+
+      await expect(
+        t.mutation(api.documents.setTeamShare, {
+          id: documentId,
+          role: "viewer",
+        }),
+      ).rejects.toThrow("Unauthorized");
+      await expect(
+        asUser(t, "owner").mutation(api.documents.setTeamShare, {
+          id: documentId,
+          role: "viewer",
+        }),
+      ).rejects.toThrow("Select an active organization");
+    });
+
+    it("allows the owner to revoke a team share without an active organization", async () => {
+      const t = convexTest(schema, modules);
+      const documentId = await createDocument(t);
+
+      await asOrganizationMember(t, "owner", "org-a").mutation(
+        api.documents.setTeamShare,
+        { id: documentId, role: "viewer" },
+      );
+      await asUser(t, "owner").mutation(api.documents.setTeamShare, {
+        id: documentId,
+        role: null,
+      });
+
+      expect(
+        await asOrganizationMember(t, "member-a", "org-a").query(
+          api.documents.getById,
+          { id: documentId },
+        ),
+      ).toBeNull();
+    });
   });
 
   it("keeps failed rename input available for retry", async () => {

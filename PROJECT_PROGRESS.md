@@ -2,7 +2,7 @@
 
 **Project:** Dossier  
 **Last updated:** 2026-12-06
-**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02, P2-03, and P2-06 complete; P2-04 and P2-05 not started
+**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02, P2-03, and P2-06 complete; P2-04 is blocked on Clerk configuration verification; P2-05 not started
 
 | Priority | Status |
 |---|---|
@@ -29,7 +29,7 @@
   - Editor content is autosaved through a serialized, debounced owner-only save pipeline (P0-05 complete).
   - Lint/build pass with existing non-blocking warnings.
   - Document title search uses the owner-filtered `search_title` index (P1-01 complete).
-  - Team sharing is absent; `organizationId` alone grants no authorization.
+  - P2-04 implements role-based team sharing from signed Clerk active-organization claims; sharing fails closed without complete claims. The configured Clerk instance has not yet been verified to provide them.
 
 ## P0 tasks
 
@@ -62,7 +62,7 @@
 | P2-01 | Responsive editor layout | BLOCKED | P0-04; P0-05 | Editor/ruler/toolbar/navbar/page | Lint/tsc/test/build pass; editor viewport check blocked by authentication | Implementation is in place; authenticated desktop/tablet/mobile visual validation remains. Print styles retained. |
 | P2-02 | Accessibility | COMPLETE | P1-03; P1-04 | Home/editor, toolbar/ruler, dialogs, shared UI primitives | Lint/tsc/test/build/diff pass; targeted color contrast checks | Named controls; keyboard menu/ruler operation; dialog focus return; high-contrast focus rings. Manual screen-reader testing remains unavailable without an authenticated session. |
 | P2-03 | Remove dead code | COMPLETE | P0-01; P1-04 | Home document row/navbar; editor; font-size extension | Lint/tsc/test/build/diff pass | Removed unused imports only; retained uncertain public routes/assets, reusable UI exports, and generated files. |
-| P2-04 | Team sharing and ACL | NOT STARTED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Membership/role cross-user tests | Membership required; not `organizationId` alone. |
+| P2-04 | Team sharing and ACL | BLOCKED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Owner/member/non-member, role, unauthenticated, forged-claim, cross-team, and image ACL tests; full lint/tsc/test/build | Server authorizes only from signed Clerk active-organization ID+role claims; requires Clerk Organizations and those claims in the Convex token. Instance configuration is unverified. One organization per document. |
 | P2-05 | Revision/lifecycle features | NOT STARTED | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor | Lifecycle/ACL tests | Scope only after core persistence. |
 | P2-06 | Logging/monitoring | COMPLETE | P0/P1 core | `convex/http.ts`; image route; frontend error handlers; shared logger | Privacy-safe logger tests; lint/tsc/test/build/diff | Caught failures log operation, opaque correlation ID, and generic error type only. Expected Convex errors/cancelled uploads are excluded; Convex platform logs handle uncaught functions. |
 
@@ -519,10 +519,30 @@ Changed files: `convex/http.ts`, `src/app/api/images/[assetId]/route.ts`, `src/a
 | `npm run build` | PASS — production build and route generation completed. |
 | `git diff --check` | PASS — no whitespace errors. |
 
+## P2-04 team sharing and access control
+
+Implemented on 2026-12-06. Status remains BLOCKED pending verification of the deployed Clerk configuration:
+
+- Documents can be shared with the owner's verified active Clerk organization as `editor` or `viewer`; owners retain full control. Editors can rename/edit content/upload images, viewers can read documents/images, and only owners can revoke sharing or delete documents.
+- Convex derives organization ID and role only from signed Clerk identity claims (`o.id`/`o.rol`, with legacy `org_id`/`org_role` support). Client-supplied organization IDs/roles are ignored; missing or incomplete claims fail closed. `organizationId` without a valid role and matching verified organization grants no access.
+- Enforced access on document listing, load, rename, content updates, deletion, share management, and private image upload/serve. Unshared documents remain owner-only. One organization can be assigned per document at a time.
+- Added owner-controlled sharing UI and Clerk organization switching. Viewer editor mode is read-only and hides editing controls.
+- The Clerk dashboard and issued Convex token were not available to inspect. Enable Clerk Organizations and confirm the Convex token includes active organization ID and role claims before relying on sharing in production. Until confirmed, team members without those claims will be denied access; do not infer membership from `organizationId`.
+
+Changed files: `convex/auth.config.ts`, `convex/documents.ts`, `convex/documents.test.ts`, `convex/http.ts`, `convex/images.ts`, `convex/images.test.ts`, `convex/schema.ts`, `convex/lib/organization-claims.ts`, `src/app/lib/document-access.ts`, `src/components/share-dialog.tsx`, `src/app/(home)/navbar.tsx`, `src/app/(home)/document-menu.tsx`, `src/app/(home)/document-row.tsx`, `src/app/(home)/documents.table.tsx`, `src/app/(home)/page.tsx`, `src/app/documents/[documentid]/document-input.tsx`, `src/app/documents/[documentid]/document-page-client.tsx`, `src/app/documents/[documentid]/editor.tsx`, `src/app/documents/[documentid]/navbar.tsx`, and `src/app/lib/error-logging.ts`.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 4 existing warnings in generated Convex files. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 9 test files, 111 tests passed; includes owner/member/non-member, role, unauthenticated, forged organization, cross-team, and image ACL cases. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors after removing two trailing spaces from the editor navbar. |
+
 ## Current blockers
 
 1. P2-01 final visual verification remains blocked until an authenticated Clerk session with access to a Dossier document is available.
-2. Team sharing is not implemented; `organizationId` alone grants no authorization.
+2. P2-04 is implemented fail-closed but cannot be declared complete until the configured Clerk instance is verified to enable Organizations and include active-organization ID and role claims in Convex tokens. `organizationId` alone grants no authorization.
 3. Existing non-blocking lint warnings remain.
 
 ## Change log
@@ -549,3 +569,4 @@ Changed files: `convex/http.ts`, `src/app/api/images/[assetId]/route.ts`, `src/a
 | 2026-12-06 | Completed P2-02: improved accessible names, keyboard and menu semantics, dialog focus return, live status feedback, focus indicators, ruler keyboard controls, and contrast on gray surfaces. Lint, TypeScript, tests, build, and diff checks pass; manual screen-reader testing remains unavailable in the unauthenticated browser. | Copilot |
 | 2026-12-06 | Completed P2-03: removed unused imports from the home document row/navbar, editor, and font-size extension after checking references. Retained potential public routes/assets, shared UI exports, and generated code. Lint, TypeScript, tests, build, and diff checks pass. | Copilot |
 | 2026-12-06 | Completed P2-06: added privacy-safe structured error logs for swallowed frontend/HTTP failures, correlated image uploads with opaque request IDs, suppressed expected Convex errors and cancellations, and relied on Convex platform logs for uncaught function errors. Lint, TypeScript, 104 tests, production build, and diff checks pass. | Copilot |
+| 2026-12-06 | Implemented P2-04 team roles and fail-closed authorization using signed Clerk active-organization claims across documents and images; added sharing/switching UI and ACL tests. Lint, TypeScript, 111 tests, production build, and diff checks pass. P2-04 remains blocked until the deployed Clerk Organizations/token-claim configuration can be verified. | Copilot |

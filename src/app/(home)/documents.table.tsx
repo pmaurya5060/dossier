@@ -1,5 +1,5 @@
 import { Button } from "@/src/components/ui/button";
-import { Doc } from "../../../convex/_generated/dataModel";
+import type { AccessibleDocument } from "@/src/app/lib/document-access";
 
 export type DocumentSort =
   | "title-asc"
@@ -20,7 +20,7 @@ import { DocumentRow } from "./document-row";
 
 
 interface DocumentsTableProps {
-  documents: Doc<"documents">[];
+  documents: AccessibleDocument[];
   searchTerm?: string;
   sort: DocumentSort;
   onSortChange: (sort: DocumentSort) => void;

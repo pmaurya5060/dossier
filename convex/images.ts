@@ -1,26 +1,38 @@
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
+import {
+  canEditDocument,
+  getDocumentAccessRole,
+} from "../src/app/lib/document-access";
 
-export const isDocumentOwned = internalQuery({
+export const getDocumentRole = internalQuery({
   args: {
     documentId: v.string(),
-    ownerId: v.string(),
+    subject: v.string(),
+    organizationId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const documentId = ctx.db.normalizeId("documents", args.documentId);
     if (!documentId) {
-      return false;
+      return null;
     }
 
     const document = await ctx.db.get(documentId);
-    return document?.ownerId === args.ownerId;
+    return document
+      ? getDocumentAccessRole(
+          document,
+          args.subject,
+          args.organizationId ?? null,
+        )
+      : null;
   },
 });
 
 export const register = internalMutation({
   args: {
     documentId: v.string(),
-    ownerId: v.string(),
+    subject: v.string(),
+    organizationId: v.optional(v.string()),
     storageId: v.id("_storage"),
   },
   handler: async (ctx, args) => {
@@ -30,7 +42,16 @@ export const register = internalMutation({
     }
 
     const document = await ctx.db.get(documentId);
-    if (!document || document.ownerId !== args.ownerId) {
+    if (
+      !document ||
+      !canEditDocument(
+        getDocumentAccessRole(
+          document,
+          args.subject,
+          args.organizationId ?? null,
+        ),
+      )
+    ) {
       throw new Error("Document not found.");
     }
 
@@ -49,16 +70,17 @@ export const register = internalMutation({
 
     return await ctx.db.insert("imageAssets", {
       documentId,
-      ownerId: args.ownerId,
+      ownerId: args.subject,
       storageId: args.storageId,
     });
   },
 });
 
-export const getForOwner = internalQuery({
+export const getForAccess = internalQuery({
   args: {
     assetId: v.string(),
-    ownerId: v.string(),
+    subject: v.string(),
+    organizationId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const assetId = ctx.db.normalizeId("imageAssets", args.assetId);
@@ -67,12 +89,19 @@ export const getForOwner = internalQuery({
     }
 
     const asset = await ctx.db.get(assetId);
-    if (!asset || asset.ownerId !== args.ownerId) {
+    if (!asset) {
       return null;
     }
 
     const document = await ctx.db.get(asset.documentId);
-    if (!document || document.ownerId !== args.ownerId) {
+    if (
+      !document ||
+      !getDocumentAccessRole(
+        document,
+        args.subject,
+        args.organizationId ?? null,
+      )
+    ) {
       return null;
     }
 

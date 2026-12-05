@@ -6,6 +6,11 @@ import {
   MAX_DOCUMENT_TITLE_LENGTH,
   validateDocumentTitle,
 } from "../src/app/lib/document-title";
+import {
+  canEditDocument,
+  getDocumentAccessRole,
+} from "../src/app/lib/document-access";
+import { getActiveOrganizationId } from "./lib/organization-claims";
 import type { JSONContent } from "@tiptap/core";
 
 const getImageAssetIds = (content: JSONContent): string[] => {
@@ -214,7 +219,8 @@ export const getSorted = query({
     }
 
     const searchTerm = args.searchTerm?.trim();
-    const documents = searchTerm
+    const organizationId = getActiveOrganizationId(user);
+    const ownedDocuments = searchTerm
       ? await ctx.db
           .query("documents")
           .withSearchIndex("search_title", (q) =>
@@ -225,8 +231,40 @@ export const getSorted = query({
           .query("documents")
           .withIndex("by_owner_id", (q) => q.eq("ownerId", user.subject))
           .collect();
+    const teamDocuments = organizationId
+      ? searchTerm
+        ? await ctx.db
+            .query("documents")
+            .withSearchIndex("search_title", (q) =>
+              q.search("title", searchTerm).eq("organizationId", organizationId),
+            )
+            .collect()
+        : await ctx.db
+            .query("documents")
+            .withIndex("by_organization_id", (q) =>
+              q.eq("organizationId", organizationId),
+            )
+            .collect()
+      : [];
+    const visibleDocuments = Array.from(
+      new Map(
+        [...ownedDocuments, ...teamDocuments].map((document) => [
+          document._id,
+          document,
+        ]),
+      ).values(),
+    ).flatMap((document) => {
+      const accessRole = getDocumentAccessRole(
+        document,
+        user.subject,
+        organizationId,
+      );
+      return accessRole ? [{ ...document, accessRole }] : [];
+    });
 
-    const getCursor = (document: (typeof documents)[number]): DocumentCursor => ({
+    const getCursor = (
+      document: (typeof visibleDocuments)[number],
+    ): DocumentCursor => ({
       sort: args.sort,
       value: args.sort.startsWith("title-")
         ? document.title
@@ -234,7 +272,7 @@ export const getSorted = query({
       id: document._id,
     });
 
-    const sorted = documents.sort((left, right) =>
+    const sorted = visibleDocuments.sort((left, right) =>
       compareDocumentCursor(getCursor(left), getCursor(right)),
     );
     const remaining = cursor
@@ -267,11 +305,89 @@ export const getById = query({
 
     const document = await ctx.db.get(args.id);
 
-    if (!document || document.ownerId !== user.subject) {
+    if (!document) {
       return null;
     }
 
-    return document;
+    const accessRole = getDocumentAccessRole(
+      document,
+      user.subject,
+      getActiveOrganizationId(user),
+    );
+    return accessRole ? { ...document, accessRole } : null;
+  },
+});
+
+export const getTeamShare = query({
+  args: { id: v.id("documents") },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const document = await ctx.db.get(args.id);
+    if (!document || document.ownerId !== user.subject) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const organizationId = getActiveOrganizationId(user);
+    return {
+      hasActiveOrganization: organizationId !== null,
+      role:
+        organizationId && document.organizationId === organizationId
+          ? document.teamRole ?? null
+          : null,
+      sharedElsewhere:
+        document.teamRole !== undefined &&
+        document.organizationId !== organizationId,
+    };
+  },
+});
+
+export const setTeamShare = mutation({
+  args: {
+    id: v.id("documents"),
+    role: v.union(v.literal("editor"), v.literal("viewer"), v.null()),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const document = await ctx.db.get(args.id);
+    if (!document || document.ownerId !== user.subject) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    if (args.role === null) {
+      await ctx.db.patch(args.id, {
+        organizationId: undefined,
+        teamRole: undefined,
+        updatedAt: nextUpdatedAt(document),
+      });
+      return;
+    }
+
+    const organizationId = getActiveOrganizationId(user);
+    if (!organizationId) {
+      throw new ConvexError("Select an active organization before sharing.");
+    }
+    if (
+      document.teamRole !== undefined &&
+      document.organizationId !== organizationId
+    ) {
+      throw new ConvexError(
+        "Stop sharing with the current organization before changing teams.",
+      );
+    }
+
+    await ctx.db.patch(args.id, {
+      organizationId,
+      teamRole: args.role,
+      updatedAt: nextUpdatedAt(document),
+    });
   },
 });
 
@@ -323,9 +439,12 @@ export const updateById=mutation({
       throw new ConvexError("Document not found");
     }
 
-    const isOwner=document.ownerId===user.subject;
-    
-    if(!isOwner){
+    const accessRole = getDocumentAccessRole(
+      document,
+      user.subject,
+      getActiveOrganizationId(user),
+    );
+    if (!canEditDocument(accessRole)) {
       throw new ConvexError("Unauthorized");
     }
 
@@ -358,7 +477,12 @@ export const updateContent = mutation({
       throw new ConvexError("Document not found");
     }
 
-    if (document.ownerId !== user.subject) {
+    const accessRole = getDocumentAccessRole(
+      document,
+      user.subject,
+      getActiveOrganizationId(user),
+    );
+    if (!canEditDocument(accessRole)) {
       throw new ConvexError("Unauthorized");
     }
 
@@ -376,7 +500,6 @@ export const updateContent = mutation({
       for (const assetId of assetIds) {
         const asset = assets.find(
           (candidate) =>
-            candidate.ownerId === user.subject &&
             candidate._id === assetId,
         );
         if (!asset || !(await ctx.db.system.get("_storage", asset.storageId))) {

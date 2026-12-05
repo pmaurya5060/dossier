@@ -23,6 +23,18 @@ const asUser = (t: ReturnType<typeof convexTest>, subject: string) =>
     tokenIdentifier: `https://test.clerk.accounts.dev|${subject}`,
   });
 
+const asOrganizationMember = (
+  t: ReturnType<typeof convexTest>,
+  subject: string,
+  organizationId: string,
+) =>
+  t.withIdentity({
+    subject,
+    issuer: "https://test.clerk.accounts.dev",
+    tokenIdentifier: `https://test.clerk.accounts.dev|${subject}`,
+    o: { id: organizationId, rol: "member" },
+  });
+
 const createDocument = (t: ReturnType<typeof convexTest>, ownerId: string) =>
   t.run((ctx) =>
     ctx.db.insert("documents", {
@@ -200,5 +212,82 @@ describe("private image storage", () => {
       `/images/get?assetId=${encodeURIComponent(assetId)}`,
     );
     expect(image.status).toBe(404);
+  });
+
+  it("allows editors to upload and viewers to read shared document images", async () => {
+    const t = convexTest(schema, modules);
+    const documentId = await createDocument(t, "user-a");
+
+    await asOrganizationMember(t, "user-a", "org-a").mutation(
+      api.documents.setTeamShare,
+      { id: documentId, role: "editor" },
+    );
+
+    const uploaded = await asOrganizationMember(
+      t,
+      "editor",
+      "org-a",
+    ).fetch("/images/upload", {
+      method: "POST",
+      headers: {
+        "Content-Type": "image/gif",
+        "X-Document-Id": documentId,
+      },
+      body: gifBytes,
+    });
+    expect(uploaded.status).toBe(201);
+    const { assetId } = (await uploaded.json()) as { assetId: string };
+
+    await asOrganizationMember(t, "editor", "org-a").mutation(
+      api.documents.updateContent,
+      {
+        id: documentId,
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "image",
+              attrs: { src: `/api/images/${assetId}`, assetId },
+            },
+          ],
+        },
+      },
+    );
+
+    await asOrganizationMember(t, "user-a", "org-a").mutation(
+      api.documents.setTeamShare,
+      { id: documentId, role: "viewer" },
+    );
+
+    const viewerImage = await asOrganizationMember(
+      t,
+      "viewer",
+      "org-a",
+    ).fetch(`/images/get?assetId=${encodeURIComponent(assetId)}`);
+    const otherTeamImage = await asOrganizationMember(
+      t,
+      "member-b",
+      "org-b",
+    ).fetch(`/images/get?assetId=${encodeURIComponent(assetId)}`);
+    const viewerUpload = await asOrganizationMember(
+      t,
+      "viewer",
+      "org-a",
+    ).fetch("/images/upload", {
+      method: "POST",
+      headers: {
+        "Content-Type": "image/gif",
+        "X-Document-Id": documentId,
+      },
+      body: gifBytes,
+    });
+    const unauthenticatedImage = await t.fetch(
+      `/images/get?assetId=${encodeURIComponent(assetId)}`,
+    );
+
+    expect(viewerImage.status).toBe(200);
+    expect(otherTeamImage.status).toBe(404);
+    expect(viewerUpload.status).toBe(404);
+    expect(unauthenticatedImage.status).toBe(401);
   });
 });
