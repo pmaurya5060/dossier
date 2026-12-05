@@ -2,7 +2,7 @@
 
 **Project:** Dossier  
 **Last updated:** 2026-12-06
-**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02 complete; remaining P2 not started
+**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02 and P2-03 complete; remaining P2 not started
 
 | Priority | Status |
 |---|---|
@@ -61,7 +61,7 @@
 |---|---|---|---|---|---|---|
 | P2-01 | Responsive editor layout | BLOCKED | P0-04; P0-05 | Editor/ruler/toolbar/navbar/page | Lint/tsc/test/build pass; editor viewport check blocked by authentication | Implementation is in place; authenticated desktop/tablet/mobile visual validation remains. Print styles retained. |
 | P2-02 | Accessibility | COMPLETE | P1-03; P1-04 | Home/editor, toolbar/ruler, dialogs, shared UI primitives | Lint/tsc/test/build/diff pass; targeted color contrast checks | Named controls; keyboard menu/ruler operation; dialog focus return; high-contrast focus rings. Manual screen-reader testing remains unavailable without an authenticated session. |
-| P2-03 | Remove dead code | NOT STARTED | P0-01; P1-04 | Listed source/UI files | Lint/build/tests | Behavioral cleanup only. |
+| P2-03 | Remove dead code | COMPLETE | P0-01; P1-04 | Home document row/navbar; editor; font-size extension | Lint/tsc/test/build/diff pass | Removed unused imports only; retained uncertain public routes/assets, reusable UI exports, and generated files. |
 | P2-04 | Team sharing and ACL | NOT STARTED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Membership/role cross-user tests | Membership required; not `organizationId` alone. |
 | P2-05 | Revision/lifecycle features | NOT STARTED | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor | Lifecycle/ACL tests | Scope only after core persistence. |
 | P2-06 | Logging/monitoring | NOT STARTED | P0/P1 core | Convex/UI/deployment config | Injected failure/platform logs | Never log secrets/content. |
@@ -479,6 +479,26 @@ Changed files: `src/app/(home)/document-menu.tsx`, `src/app/(home)/document-row.
 
 Limitation: manual screen-reader testing was not available; the shared browser session is at the Clerk sign-in page. No automated accessibility test dependency was added.
 
+## P2-03 dead-code cleanup
+
+Completed on 2026-12-06:
+
+- Removed unused imports `Circle`, `MoreVertical`, and `Button` from the home document row; `UserProfile` from the home navbar; and `Heading` from the editor.
+- Removed the unused `FontSize` import and redundant side-effect import of `@tiptap/extension-text-style` from the custom font-size extension. The editor still imports and registers its required text-style extensions directly.
+- No components, functions, hooks, constants, styles, or public exports were deleted; reference checks did not prove any of those safe to remove.
+
+Changed files: `src/app/(home)/document-row.tsx`, `src/app/(home)/navbar.tsx`, `src/app/documents/[documentid]/editor.tsx`, and `src/extensions/font-size.ts`.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 4 remaining warnings are unused eslint-disable directives in generated Convex files. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 8 test files, 101 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+Uncertain candidates left untouched: the `/documents` placeholder is a Next.js route entrypoint; `public/file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, and `window.svg` have no local references but remain public URLs that external callers could use; design-token styles and shared UI primitive exports remain potential public/reusable APIs. Generated Convex files were not edited.
+
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
@@ -506,3 +526,4 @@ Limitation: manual screen-reader testing was not available; the shared browser s
 | 2026-12-06 | Implemented responsive editor layout, viewport-constrained menus/dialog, touch-scrollable controls, and a width-aware touch ruler; lint, TypeScript, tests, production build, and diff checks pass. Editor visual verification remains blocked by Clerk authentication. | Copilot |
 | 2026-12-06 | Attempted final visual verification in the shared browser; the target document route displayed Clerk sign-in. Requested an authenticated account with access to a Dossier document and its route/ID; made no further code changes. | Copilot |
 | 2026-12-06 | Completed P2-02: improved accessible names, keyboard and menu semantics, dialog focus return, live status feedback, focus indicators, ruler keyboard controls, and contrast on gray surfaces. Lint, TypeScript, tests, build, and diff checks pass; manual screen-reader testing remains unavailable in the unauthenticated browser. | Copilot |
+| 2026-12-06 | Completed P2-03: removed unused imports from the home document row/navbar, editor, and font-size extension after checking references. Retained potential public routes/assets, shared UI exports, and generated code. Lint, TypeScript, tests, build, and diff checks pass. | Copilot |

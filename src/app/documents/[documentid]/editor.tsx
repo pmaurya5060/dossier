@@ -1,6 +1,5 @@
 "use client";
 
-import Heading from '@tiptap/extension-heading'
 import {useEditor,EditorContent} from "@tiptap/react";
 import { TaskItem,TaskList } from "@tiptap/extension-list";
 import { TableKit } from '@tiptap/extension-table'

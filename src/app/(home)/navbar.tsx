@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SearchInput } from "./search-input";
-import { UserProfile,UserButton } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 
 export const Navbar = () => {
   return (

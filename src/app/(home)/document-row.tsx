@@ -1,9 +1,8 @@
 import { TableCell,TableRow } from "@/src/components/ui/table"
 import { SiGoogledocs } from "react-icons/si"
 import { Doc } from "@/convex/_generated/dataModel"
-import { Building2Icon, Circle, CircleIcon,MoreVertical } from "lucide-react";
+import { Building2Icon, CircleIcon } from "lucide-react";
 import {format} from "date-fns";
-import { Button } from "@/src/components/ui/button";
 import { DocumentMenu } from "./document-menu";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
