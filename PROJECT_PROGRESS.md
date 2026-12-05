@@ -1,14 +1,14 @@
 # PROJECT_PROGRESS
 
 **Project:** Dossier  
-**Last updated:** 2026-12-05
-**Overall status:** P0 and P1 complete; P2 not started
+**Last updated:** 2026-12-06
+**Overall status:** P0 and P1 complete; P2-01 implementation complete but final visual verification blocked; remaining P2 not started
 
 | Priority | Status |
 |---|---|
 | P0 | COMPLETE |
 | P1 | COMPLETE |
-| P2 | NOT STARTED |
+| P2 | BLOCKED |
 | P3 | NOT STARTED |
 
 ## Progress legend
@@ -455,7 +455,7 @@ Changed files: `src/app/documents/[documentid]/editor.tsx`, `src/app/documents/[
 | `npm run build` | PASS — production build and route generation completed. |
 | `git diff --check` | PASS — no whitespace errors. |
 
-Responsive browser checks were attempted at 1440px, 768px, and 375px, but Clerk authentication prevented access to the editor; the observed no-overflow result was for the authentication page only and is not evidence that the editor itself was visually verified. No authenticated session was available. Therefore P2-01 remains blocked pending an authorized multi-viewport editor check.
+The shared browser opened `/documents/responsive-check` and showed the Clerk “Sign in to Dossier” page, so the document editor and its controls were not accessible. No editor visual verification is claimed. To complete the requested check, an authenticated Clerk session for an account that owns or is authorized to open a Dossier document is needed in the shared browser, along with that document's route/ID. Then inspect 1440px, 768px, and 375px, including overflow, toolbar scrolling, navbar, ruler, menus, dialogs, and touch interaction. P2-01 remains blocked until that access is available.
 
 ## Current blockers
 
@@ -482,3 +482,4 @@ Responsive browser checks were attempted at 1440px, 768px, and 375px, but Clerk 
 | 2026-12-05 | Completed P1-05: added authenticated private Convex image upload/serve endpoints, opaque canonical asset references, server-side file validation and size limits, owner checks, retry/progress feedback, deletion cleanup, and upload/privacy/content tests (97 tests pass). All requested verification passed. | Copilot |
 | 2026-12-05 | Completed P1-07: added backend title/modified sorting with stable keyset pagination, owner-safe search, server-maintained update timestamps, list loading/empty/error/pagination states, and sorting/timestamp security tests (101 tests pass). All requested verification passed. | Copilot |
 | 2026-12-06 | Implemented responsive editor layout, viewport-constrained menus/dialog, touch-scrollable controls, and a width-aware touch ruler; lint, TypeScript, tests, production build, and diff checks pass. Editor visual verification remains blocked by Clerk authentication. | Copilot |
+| 2026-12-06 | Attempted final visual verification in the shared browser; the target document route displayed Clerk sign-in. Requested an authenticated account with access to a Dossier document and its route/ID; made no further code changes. | Copilot |
