@@ -11,6 +11,7 @@ import {
 } from "@/src/components/ui/carousel";
 import {templates} from "@/src/constants/templates";
 import type { DocumentTemplate } from "@/src/constants/templates";
+import { logUnexpectedFailure } from "@/src/app/lib/error-logging";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -44,7 +45,8 @@ export const TemplatesGallery = () => {
         content: template.content,
         creationKey,
       });
-    } catch {
+    } catch (error) {
+      logUnexpectedFailure("documents.create.template", error);
       creationInFlight.current = false;
       setIsCreating(false);
       setCreationError(true);

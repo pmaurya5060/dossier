@@ -17,6 +17,7 @@ const flushPromises = async () => {
 describe("DocumentAutosave", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("debounces editor updates", async () => {
@@ -108,6 +109,7 @@ describe("DocumentAutosave", () => {
 
   it("retains failed content and retries successfully", async () => {
     vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const statuses: SaveStatus[] = [];
     const save = vi
       .fn()

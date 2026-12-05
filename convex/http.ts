@@ -6,6 +6,10 @@ import {
   supportedImageTypes,
   validateImageBytes,
 } from "../src/app/lib/image-storage";
+import {
+  logUnexpectedFailure,
+  resolveCorrelationId,
+} from "../src/app/lib/error-logging";
 import type { Id } from "./_generated/dataModel";
 
 const http = httpRouter();
@@ -13,7 +17,8 @@ const http = httpRouter();
 const corsHeaders = (request: Request): HeadersInit => ({
   "Access-Control-Allow-Origin": request.headers.get("origin") ?? "*",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Document-Id",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Document-Id, X-Request-Id",
+  "Access-Control-Expose-Headers": "X-Request-Id",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
 });
@@ -22,6 +27,7 @@ const jsonResponse = (
   request: Request,
   message: string,
   status: number,
+  correlationId: string,
 ): Response =>
   new Response(JSON.stringify({ error: message }), {
     status,
@@ -29,6 +35,7 @@ const jsonResponse = (
       ...corsHeaders(request),
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
+      "X-Request-Id": correlationId,
     },
   });
 
@@ -78,14 +85,17 @@ http.route({
   path: "/images/upload",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
+    const correlationId = resolveCorrelationId(
+      request.headers.get("x-request-id"),
+    );
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
-      return jsonResponse(request, "Sign in to upload images.", 401);
+      return jsonResponse(request, "Sign in to upload images.", 401, correlationId);
     }
 
     const documentId = request.headers.get("x-document-id");
     if (!documentId) {
-      return jsonResponse(request, "The document is required.", 400);
+      return jsonResponse(request, "The document is required.", 400, correlationId);
     }
 
     const ownsDocument = await ctx.runQuery(internal.images.isDocumentOwned, {
@@ -93,7 +103,7 @@ http.route({
       ownerId: identity.subject,
     });
     if (!ownsDocument) {
-      return jsonResponse(request, "Document not found or access denied.", 404);
+      return jsonResponse(request, "Document not found or access denied.", 404, correlationId);
     }
 
     const contentType = request.headers
@@ -102,7 +112,7 @@ http.route({
       .trim()
       .toLowerCase();
     if (!contentType || !supportedImageTypes.includes(contentType as (typeof supportedImageTypes)[number])) {
-      return jsonResponse(request, "Choose a JPEG, PNG, WebP, or GIF image.", 415);
+      return jsonResponse(request, "Choose a JPEG, PNG, WebP, or GIF image.", 415, correlationId);
     }
 
     let bytes: Uint8Array;
@@ -110,16 +120,22 @@ http.route({
       bytes = await readBoundedBody(request);
     } catch (error) {
       if (error instanceof RangeError) {
-        return jsonResponse(request, "Images must be 5 MiB or smaller.", 413);
+        return jsonResponse(request, "Images must be 5 MiB or smaller.", 413, correlationId);
       }
       if (error instanceof TypeError) {
-        return jsonResponse(request, "Image data is missing or incomplete.", 400);
+        return jsonResponse(request, "Image data is missing or incomplete.", 400, correlationId);
       }
-      return jsonResponse(request, "The image upload could not be completed.", 400);
+      logUnexpectedFailure("images.upload.read", error, correlationId);
+      return jsonResponse(request, "The image upload could not be completed.", 400, correlationId);
     }
 
     if (!validateImageBytes(bytes, contentType)) {
-      return jsonResponse(request, "The file contents do not match a supported image format.", 415);
+      return jsonResponse(
+        request,
+        "The file contents do not match a supported image format.",
+        415,
+        correlationId,
+      );
     }
 
     const storageId = await ctx.storage.store(
@@ -132,9 +148,14 @@ http.route({
         ownerId: identity.subject,
         storageId: storageId as Id<"_storage">,
       });
-    } catch {
-      await ctx.storage.delete(storageId);
-      return jsonResponse(request, "The image could not be saved. Please retry.", 500);
+    } catch (error) {
+      logUnexpectedFailure("images.upload.register", error, correlationId);
+      try {
+        await ctx.storage.delete(storageId);
+      } catch (cleanupError) {
+        logUnexpectedFailure("images.upload.cleanup", cleanupError, correlationId);
+      }
+      return jsonResponse(request, "The image could not be saved. Please retry.", 500, correlationId);
     }
 
     return new Response(JSON.stringify({ assetId }), {
@@ -143,6 +164,7 @@ http.route({
         ...corsHeaders(request),
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        "X-Request-Id": correlationId,
       },
     });
   }),

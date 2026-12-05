@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useEditorStore } from "@/store/use-editor-store";
+import { logUnexpectedFailure } from "@/src/app/lib/error-logging";
 import type { Id } from "@/convex/_generated/dataModel";
 import { RenameDialog } from "@/src/components/rename-dialog";
 import { RemoveDialog } from "@/src/components/remove-dialog";
@@ -176,7 +177,8 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
     let newDocumentId: string;
     try {
       newDocumentId = await createBlankDocument(create, creationKey);
-    } catch {
+    } catch (error) {
+      logUnexpectedFailure("documents.create.blank", error);
       creationInFlight.current = false;
       setIsCreating(false);
       setCreationError(true);

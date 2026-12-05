@@ -50,6 +50,7 @@ export const RemoveDialog = ({
         onFailure: () =>
           setErrorMessage("Could not delete the document. You can try again."),
       },
+      "documents.delete",
     );
   };
 

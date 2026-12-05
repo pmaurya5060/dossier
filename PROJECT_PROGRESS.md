@@ -2,7 +2,7 @@
 
 **Project:** Dossier  
 **Last updated:** 2026-12-06
-**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02 and P2-03 complete; remaining P2 not started
+**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02, P2-03, and P2-06 complete; P2-04 and P2-05 not started
 
 | Priority | Status |
 |---|---|
@@ -64,7 +64,7 @@
 | P2-03 | Remove dead code | COMPLETE | P0-01; P1-04 | Home document row/navbar; editor; font-size extension | Lint/tsc/test/build/diff pass | Removed unused imports only; retained uncertain public routes/assets, reusable UI exports, and generated files. |
 | P2-04 | Team sharing and ACL | NOT STARTED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Membership/role cross-user tests | Membership required; not `organizationId` alone. |
 | P2-05 | Revision/lifecycle features | NOT STARTED | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor | Lifecycle/ACL tests | Scope only after core persistence. |
-| P2-06 | Logging/monitoring | NOT STARTED | P0/P1 core | Convex/UI/deployment config | Injected failure/platform logs | Never log secrets/content. |
+| P2-06 | Logging/monitoring | COMPLETE | P0/P1 core | `convex/http.ts`; image route; frontend error handlers; shared logger | Privacy-safe logger tests; lint/tsc/test/build/diff | Caught failures log operation, opaque correlation ID, and generic error type only. Expected Convex errors/cancelled uploads are excluded; Convex platform logs handle uncaught functions. |
 
 ## P3 tasks
 
@@ -135,7 +135,7 @@ The following gates must pass before implementation proceeds to the next batch:
 
 ### Gate G5: Production baseline
 
-- P2-01, P2-02, P2-03, P2-04, P2-06 are complete.
+- P2-01 final visual verification, P2-02, P2-03, P2-04, and P2-06 must be complete.
 - P2-04 has explicit membership and role authorization.
 - P2-05 may remain incomplete for initial MVP.
 - CI/deployment smoke testing passes.
@@ -499,10 +499,31 @@ Changed files: `src/app/(home)/document-row.tsx`, `src/app/(home)/navbar.tsx`, `
 
 Uncertain candidates left untouched: the `/documents` placeholder is a Next.js route entrypoint; `public/file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, and `window.svg` have no local references but remain public URLs that external callers could use; design-token styles and shared UI primitive exports remain potential public/reusable APIs. Generated Convex files were not edited.
 
+## P2-06 logging and monitoring
+
+Completed on 2026-12-06:
+
+- Added a shared structured logger for unexpected frontend and caught server failures. Events contain only a fixed operation name, UUID correlation ID, and generic error type; messages, stacks, credentials, document/image content, IDs, and user data are not logged.
+- Expected `ConvexError` validation/authorization failures and user-cancelled image uploads are not logged. Uncaught Convex function failures continue to use Convex platform logs rather than duplicate explicit server logging.
+- Image upload correlation IDs are sent from the browser to the Convex HTTP endpoint and returned in response headers. Private image proxy failures also log a correlation ID.
+- Instrumented document creation, deletion, rename, load/list, autosave, and image upload/proxy failure paths while preserving the existing user-facing recovery behavior.
+- No monitoring vendor or dependency was added. Frontend events go to the browser console; aggregation/alerting is not configured. Convex query/mutation correlation remains managed by the platform.
+
+Changed files: `convex/http.ts`, `src/app/api/images/[assetId]/route.ts`, `src/app/lib/error-logging.ts`, `src/app/lib/error-logging.test.ts`, `src/app/lib/document-title.ts`, `src/app/lib/run-mutation.ts`, `src/app/lib/run-mutation.test.ts`, `src/app/documents/[documentid]/document-autosave.ts`, `src/app/documents/[documentid]/document-autosave.test.ts`, `src/app/documents/[documentid]/document-page-client.tsx`, `src/app/documents/[documentid]/navbar.tsx`, `src/app/documents/[documentid]/toolbar.tsx`, `src/app/(home)/page.tsx`, `src/app/(home)/templates-gallery.tsx`, `src/components/remove-dialog.tsx`, and `convex/documents.test.ts`.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 4 warnings remain in generated Convex files. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 9 test files, 104 tests passed, including privacy and expected-error logging tests. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
 ## Current blockers
 
-1. Team sharing is not implemented; `organizationId` alone grants no authorization.
-2. Existing non-blocking lint warnings remain.
+1. P2-01 final visual verification remains blocked until an authenticated Clerk session with access to a Dossier document is available.
+2. Team sharing is not implemented; `organizationId` alone grants no authorization.
+3. Existing non-blocking lint warnings remain.
 
 ## Change log
 
@@ -527,3 +548,4 @@ Uncertain candidates left untouched: the `/documents` placeholder is a Next.js r
 | 2026-12-06 | Attempted final visual verification in the shared browser; the target document route displayed Clerk sign-in. Requested an authenticated account with access to a Dossier document and its route/ID; made no further code changes. | Copilot |
 | 2026-12-06 | Completed P2-02: improved accessible names, keyboard and menu semantics, dialog focus return, live status feedback, focus indicators, ruler keyboard controls, and contrast on gray surfaces. Lint, TypeScript, tests, build, and diff checks pass; manual screen-reader testing remains unavailable in the unauthenticated browser. | Copilot |
 | 2026-12-06 | Completed P2-03: removed unused imports from the home document row/navbar, editor, and font-size extension after checking references. Retained potential public routes/assets, shared UI exports, and generated code. Lint, TypeScript, tests, build, and diff checks pass. | Copilot |
+| 2026-12-06 | Completed P2-06: added privacy-safe structured error logs for swallowed frontend/HTTP failures, correlated image uploads with opaque request IDs, suppressed expected Convex errors and cancellations, and relied on Convex platform logs for uncaught function errors. Lint, TypeScript, 104 tests, production build, and diff checks pass. | Copilot |

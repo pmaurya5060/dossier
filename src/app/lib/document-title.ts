@@ -1,3 +1,5 @@
+import { logUnexpectedFailure } from "./error-logging";
+
 export type DocumentTitleValidation =
   | { valid: true; title: string }
   | { valid: false; error: string };
@@ -42,7 +44,8 @@ export const saveDocumentTitle = async (
   try {
     await save(validation.title);
     return validation;
-  } catch {
+  } catch (error) {
+    logUnexpectedFailure("documents.rename", error);
     return {
       valid: false,
       error: "Unable to rename the document. Your title is still available to retry.",

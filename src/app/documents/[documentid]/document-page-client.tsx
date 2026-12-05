@@ -9,6 +9,7 @@ import { FullscreenLoader } from "@/src/components/fullscreen-loader";
 import { Editor } from "./editor";
 import { Navbar } from "./navbar";
 import { Toolbar } from "./toolbar";
+import { logUnexpectedFailure } from "@/src/app/lib/error-logging";
 
 interface DocumentPageClientProps {
   documentId: string;
@@ -26,6 +27,10 @@ class QueryErrorBoundary extends Component<
 
   static getDerivedStateFromError(): QueryErrorBoundaryState {
     return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    logUnexpectedFailure("documents.load", error);
   }
 
   render() {

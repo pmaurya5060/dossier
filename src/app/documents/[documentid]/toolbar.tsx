@@ -29,6 +29,10 @@ import {
     getConvexSiteUrl,
     validateImageFile,
 } from "@/src/app/lib/image-storage";
+import {
+    createCorrelationId,
+    logUnexpectedFailure,
+} from "@/src/app/lib/error-logging";
 
 const toolbarFocusRingClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2";
@@ -313,6 +317,8 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
         setUploadError("");
         setUploadStatus("Uploading image…");
         setUploadProgress(null);
+        const correlationId = createCorrelationId();
+        let uploaded = false;
         try{
             const token=await getToken({template:"convex"});
             if(!token) throw new Error("Sign in again before uploading.");
@@ -327,6 +333,7 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
                 request.setRequestHeader("Authorization",`Bearer ${token}`);
                 request.setRequestHeader("Content-Type",file.type);
                 request.setRequestHeader("X-Document-Id",documentId);
+                request.setRequestHeader("X-Request-Id",correlationId);
                 request.upload.onprogress=(event)=>{
                     if(event.lengthComputable){
                         setUploadProgress(Math.round((event.loaded/event.total)*100));
@@ -355,6 +362,7 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
                 };
                 request.send(file);
             });
+            uploaded = true;
             const inserted=editor.chain().focus().insertContent({
                 type:"image",
                 attrs:{
@@ -368,6 +376,13 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
             setUploadProgress(100);
             setUploadStatus("Image uploaded and inserted.");
         }catch(error){
+            if (!(error instanceof DOMException && error.name === "AbortError")) {
+                logUnexpectedFailure(
+                    uploaded ? "images.insert" : "images.upload",
+                    error,
+                    correlationId,
+                );
+            }
             setUploadStatus("");
             setUploadError(
                 error instanceof Error ? error.message : "Upload failed. Please retry.",

@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runMutationWithCallbacks } from "./run-mutation";
 
 describe("runMutationWithCallbacks", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("keeps a dialog pending and open until the mutation succeeds", async () => {
     let resolveMutation: ((value: string) => void) | undefined;
     let isOpen = true;
@@ -18,6 +22,7 @@ describe("runMutationWithCallbacks", () => {
         },
         onFailure: vi.fn(),
       },
+      "documents.delete",
     );
 
     expect(pendingChanges).toEqual([true]);
@@ -30,6 +35,7 @@ describe("runMutationWithCallbacks", () => {
   });
 
   it("keeps the dialog open after failure and allows a retry", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     let isOpen = true;
     const onPendingChange = vi.fn();
     const onSuccess = vi.fn(() => {
@@ -43,13 +49,13 @@ describe("runMutationWithCallbacks", () => {
     const callbacks = { onPendingChange, onSuccess, onFailure };
 
     await expect(
-      runMutationWithCallbacks(mutation, callbacks),
+      runMutationWithCallbacks(mutation, callbacks, "documents.delete"),
     ).resolves.toBe(false);
     expect(isOpen).toBe(true);
     expect(onFailure).toHaveBeenCalledOnce();
 
     await expect(
-      runMutationWithCallbacks(mutation, callbacks),
+      runMutationWithCallbacks(mutation, callbacks, "documents.delete"),
     ).resolves.toBe(true);
     expect(isOpen).toBe(false);
     expect(mutation).toHaveBeenCalledTimes(2);

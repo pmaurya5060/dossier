@@ -10,6 +10,7 @@ import { DocumentsTable, type DocumentSort } from "./documents.table"
 import type { Doc } from "../../../convex/_generated/dataModel"
 import { useSearchParam } from "@/src/hooks/use-search-param"
 import { useDebouncedValue } from "@/src/hooks/use-debounced-value"
+import { logUnexpectedFailure } from "@/src/app/lib/error-logging"
 
 const Home = () => {
   const [searchParam] = useSearchParam("search");
@@ -96,6 +97,10 @@ class DocumentsErrorBoundary extends Component<
 
   static getDerivedStateFromError(): DocumentsErrorBoundaryState {
     return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    logUnexpectedFailure("documents.list", error);
   }
 
   render() {

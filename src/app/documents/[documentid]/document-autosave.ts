@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { validateDocumentContent } from "../../lib/document-content";
+import { logUnexpectedFailure } from "../../lib/error-logging";
 
 export type SaveStatus = "Saving" | "Saved" | "Save failed";
 
@@ -105,7 +106,8 @@ export class DocumentAutosave {
           succeeded = true;
           this.lastSavedSerialized = serialized;
         },
-        () => {
+        (error) => {
+          logUnexpectedFailure("documents.autosave", error);
           this.clearTimer();
           this.timerExpired = false;
           this.flushAfterFlight = false;
