@@ -43,7 +43,7 @@ describe("validateDocumentContent", () => {
         {
           type: "image",
           attrs: {
-            src: "blob:https://example.test/image-id",
+            src: "https://example.test/image.gif",
             alt: null,
             title: null,
             width: 320,
@@ -156,5 +156,44 @@ describe("validateDocumentContent", () => {
     ],
   ])("rejects %s", (_description, content) => {
     expect(validateDocumentContent(content)).toMatchObject({ valid: false });
+  });
+
+  it("accepts durable uploaded-image references and external image URLs", () => {
+    expect(
+      validateDocumentContent({
+        type: "doc",
+        content: [
+          {
+            type: "image",
+            attrs: {
+              src: "/api/images/storage_id-123",
+              assetId: "storage_id-123",
+            },
+          },
+          {
+            type: "image",
+            attrs: { src: "https://example.test/image.png", assetId: null },
+          },
+        ],
+      }),
+    ).toMatchObject({ valid: true });
+  });
+
+  it.each([
+    ["temporary blob URLs", "blob:https://example.test/image-id", undefined],
+    ["unregistered internal image URLs", "/api/images/forged", undefined],
+    ["mismatched asset references", "/api/images/other", "asset_id-123"],
+  ])("rejects %s", (_label, src, assetId) => {
+    expect(
+      validateDocumentContent({
+        type: "doc",
+        content: [
+          {
+            type: "image",
+            attrs: { src, ...(assetId ? { assetId } : {}) },
+          },
+        ],
+      }),
+    ).toMatchObject({ valid: false });
   });
 });

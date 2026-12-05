@@ -77,7 +77,7 @@ const AuthorizedDocumentPage = ({ documentId }: DocumentPageClientProps) => {
           documentId={documentId as Id<"documents">}
           title={document.title}
         />
-        <Toolbar />
+        <Toolbar documentId={documentId} />
       </div>
 
       <div className="py-28.5 print:py-0">

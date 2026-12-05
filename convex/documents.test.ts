@@ -11,7 +11,11 @@ import { saveDocumentTitle } from "../src/app/lib/document-title";
 import { MAX_DOCUMENT_CONTENT_BYTES } from "../src/app/lib/document-content";
 import { templates } from "../src/constants/templates";
 
-const modules = import.meta.glob(["./documents.ts", "./_generated/*.js"]);
+const modules = import.meta.glob([
+  "./documents.ts",
+  "./images.ts",
+  "./_generated/*.js",
+]);
 
 const asUser = (t: ReturnType<typeof convexTest>, subject: string) =>
   t.withIdentity({

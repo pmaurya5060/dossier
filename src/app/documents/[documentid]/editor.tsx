@@ -24,6 +24,15 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useEffect, useState } from "react";
 import { DocumentAutosave } from "./document-autosave";
 
+const PersistentImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      assetId: { default: null },
+    };
+  },
+});
+
 interface EditorProps {
   documentId: string;
   initialContent: unknown;
@@ -133,7 +142,7 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
       Highlight.configure({
         multicolor:true,
       }),
-      Image,
+      PersistentImage,
       TextStyle, 
       Color,
       FontFamily,

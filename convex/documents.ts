@@ -6,6 +6,19 @@ import {
   MAX_DOCUMENT_TITLE_LENGTH,
   validateDocumentTitle,
 } from "../src/app/lib/document-title";
+import type { JSONContent } from "@tiptap/core";
+
+const getImageAssetIds = (content: JSONContent): string[] => {
+  const assetIds: string[] = [];
+  const visit = (node: JSONContent) => {
+    if (node.type === "image" && typeof node.attrs?.assetId === "string") {
+      assetIds.push(node.attrs.assetId);
+    }
+    node.content?.forEach(visit);
+  };
+  visit(content);
+  return assetIds;
+};
 
 export const create = mutation({
   args: {
@@ -52,6 +65,9 @@ export const create = mutation({
       : validateDocumentContent(args.content);
     if (!content.valid) {
       throw new ConvexError(content.error);
+    }
+    if (getImageAssetIds(content.content).length > 0) {
+      throw new ConvexError("Uploaded images can only be used in an existing document.");
     }
 
     const creationKey = args.creationKey?.toLowerCase();
@@ -133,28 +149,39 @@ export const getById = query({
   },
 });
 
-export const removeById=mutation({
-  args:{id: v.id("documents")},
-  handler:async(ctx,args)=>{
-    const user=await ctx.auth.getUserIdentity();
-    if(!user){
+export const removeById = mutation({
+  args: { id: v.id("documents") },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user) {
       throw new ConvexError("Unauthorized");
     }
-    const document =await ctx.db.get(args.id);
-
-    if(!document){
+    const document = await ctx.db.get(args.id);
+    if (!document) {
       throw new ConvexError("Document not found");
     }
-
-    const isOwner=document.ownerId===user.subject;
-
-    if(!isOwner){
+    if (document.ownerId !== user.subject) {
       throw new ConvexError("Unauthorized");
+    }
+
+    const assets = await ctx.db
+      .query("imageAssets")
+      .withIndex("by_document_id", (q) => q.eq("documentId", args.id))
+      .collect();
+    for (const asset of assets) {
+      await ctx.db.delete(asset._id);
+      const remainingReferences = await ctx.db
+        .query("imageAssets")
+        .withIndex("by_storage_id", (q) => q.eq("storageId", asset.storageId))
+        .first();
+      if (!remainingReferences) {
+        await ctx.storage.delete(asset.storageId);
+      }
     }
 
     return await ctx.db.delete(args.id);
-  }
-})
+  },
+});
 
 
 export const updateById=mutation({
@@ -209,6 +236,24 @@ export const updateContent = mutation({
     const content = validateDocumentContent(args.content);
     if (!content.valid) {
       throw new ConvexError(content.error);
+    }
+
+    const assetIds = getImageAssetIds(content.content);
+    if (assetIds.length > 0) {
+      const assets = await ctx.db
+        .query("imageAssets")
+        .withIndex("by_document_id", (q) => q.eq("documentId", args.id))
+        .collect();
+      for (const assetId of assetIds) {
+        const asset = assets.find(
+          (candidate) =>
+            candidate.ownerId === user.subject &&
+            candidate._id === assetId,
+        );
+        if (!asset || !(await ctx.db.system.get("_storage", asset.storageId))) {
+          throw new ConvexError("Image reference is invalid or unavailable.");
+        }
+      }
     }
 
     await ctx.db.patch(args.id, { content: content.content });

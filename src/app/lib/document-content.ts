@@ -21,6 +21,7 @@ const nullableAttributes = new Set([
   "width",
   "height",
   "align",
+  "assetId",
 ]);
 
 const nodeTypes = new Set([
@@ -73,7 +74,7 @@ const nodeAttributes: Record<string, readonly string[]> = {
   tableRow: [],
   tableHeader: ["colspan", "rowspan", "colwidth", "align"],
   tableCell: ["colspan", "rowspan", "colwidth", "align"],
-  image: ["src", "alt", "title", "width", "height"],
+  image: ["src", "assetId", "alt", "title", "width", "height"],
 };
 
 const markAttributes: Record<string, readonly string[]> = {
@@ -242,7 +243,13 @@ const isValidAttribute = (key: string, value: unknown) => {
     ]);
   }
   if (key === "src") {
-    return isSafeRelativeOrProtocolUrl(value, ["http", "https", "blob"]);
+    return isSafeRelativeOrProtocolUrl(value, ["http", "https"]);
+  }
+  if (key === "assetId") {
+    return (
+      isSafeAttributeText(value, 256) &&
+      /^[A-Za-z0-9_-]+$/.test(value)
+    );
   }
   if (key === "target") {
     return isSafeAttributeText(value, 256);
@@ -404,10 +411,13 @@ const validateNode = (
   }
 
   if (value.type === "image") {
-    return (
-      isRecord(value.attrs) &&
-      isSafeRelativeOrProtocolUrl(value.attrs.src, ["http", "https", "blob"])
-    );
+    if (!isRecord(value.attrs) || !isSafeRelativeOrProtocolUrl(value.attrs.src, ["http", "https"])) {
+      return false;
+    }
+
+    return value.attrs.assetId === undefined || value.attrs.assetId === null
+      ? !value.attrs.src.startsWith("/api/images/")
+      : value.attrs.src === `/api/images/${value.attrs.assetId}`;
   }
 
   if (value.type === "codeBlock" && Array.isArray(value.content)) {

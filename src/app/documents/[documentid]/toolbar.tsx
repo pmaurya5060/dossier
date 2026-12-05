@@ -14,7 +14,16 @@ import {Dialog,
 import { Button} from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input"
 import {type Level} from "@tiptap/extension-heading";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import {
+    getConvexSiteUrl,
+    validateImageFile,
+} from "@/src/app/lib/image-storage";
+
+interface ImageButtonProps {
+    documentId: string;
+}
 
 
 //LineHeghtBUtton
@@ -267,10 +276,98 @@ const AlignButton=()=>{
 
 
 //Image button
-const ImageButton=()=>{
+const ImageButton=({documentId}:ImageButtonProps)=>{
     const {editor}=useEditorStore();
+    const {getToken}=useAuth();
     const [isDiaLogOpen,setIsDiaLogOpen]=useState(false);
     const [imageUrl,setImageUrl] =useState(editor?.getAttributes("image").src || "");
+    const [uploadStatus,setUploadStatus]=useState("");
+    const [uploadError,setUploadError]=useState("");
+    const [uploadProgress,setUploadProgress]=useState<number | null>(null);
+    const fileInputRef=useRef<HTMLInputElement>(null);
+    const uploadRequestRef=useRef<XMLHttpRequest | null>(null);
+
+    useEffect(() => () => uploadRequestRef.current?.abort(), []);
+
+    const handleFileUpload=async(file:File)=>{
+        const validationError=validateImageFile(file);
+        if(validationError){
+            setUploadStatus("");
+            setUploadError(validationError);
+            return;
+        }
+        if(!editor){
+            setUploadStatus("");
+            setUploadError("The editor is not ready. Try again.");
+            return;
+        }
+
+        setUploadError("");
+        setUploadStatus("Uploading image…");
+        setUploadProgress(null);
+        try{
+            const token=await getToken({template:"convex"});
+            if(!token) throw new Error("Sign in again before uploading.");
+            const siteUrl=getConvexSiteUrl(
+                process.env.NEXT_PUBLIC_CONVEX_URL,
+                process.env.NEXT_PUBLIC_CONVEX_SITE_URL,
+            );
+            const assetId=await new Promise<string>((resolve,reject)=>{
+                const request=new XMLHttpRequest();
+                uploadRequestRef.current=request;
+                request.open("POST",`${siteUrl}/images/upload`);
+                request.setRequestHeader("Authorization",`Bearer ${token}`);
+                request.setRequestHeader("Content-Type",file.type);
+                request.setRequestHeader("X-Document-Id",documentId);
+                request.upload.onprogress=(event)=>{
+                    if(event.lengthComputable){
+                        setUploadProgress(Math.round((event.loaded/event.total)*100));
+                    }
+                };
+                request.onerror=()=>reject(new Error("Upload failed. Check your connection and retry."));
+                request.onabort=()=>reject(new DOMException("Upload cancelled.","AbortError"));
+                request.onload=()=>{
+                    let result:unknown;
+                    try{
+                        result=JSON.parse(request.responseText);
+                    }catch{
+                        reject(new Error("Upload failed. Please retry."));
+                        return;
+                    }
+                    if(request.status===201&&typeof result==="object"&&result!==null&&
+                        "assetId" in result&&typeof result.assetId==="string"){
+                        resolve(result.assetId);
+                    }else{
+                        const message=typeof result==="object"&&result!==null&&
+                            "error" in result&&typeof result.error==="string"
+                            ? result.error
+                            : "Upload failed. Please retry.";
+                        reject(new Error(message));
+                    }
+                };
+                request.send(file);
+            });
+            const inserted=editor.chain().focus().insertContent({
+                type:"image",
+                attrs:{
+                    src:`/api/images/${assetId}`,
+                    assetId,
+                },
+            }).run();
+            if(!inserted){
+                throw new Error("Image uploaded but could not be inserted. Try again.");
+            }
+            setUploadProgress(100);
+            setUploadStatus("Image uploaded and inserted.");
+        }catch(error){
+            setUploadStatus("");
+            setUploadError(
+                error instanceof Error ? error.message : "Upload failed. Please retry.",
+            );
+        }finally{
+            uploadRequestRef.current=null;
+        }
+    };
 
     const onChange=(href:string)=>{
         editor?.chain().focus().setImage({src: href}).run();
@@ -299,9 +396,14 @@ const ImageButton=()=>{
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="">
-              <DropdownMenuItem disabled>
+              <DropdownMenuItem
+                onSelect={(event)=>{
+                    event.preventDefault();
+                    fileInputRef.current?.click();
+                }}
+              >
                 <UploadIcon className="size-4 mr-2"/>
-                Upload (Coming soon)
+                Upload image
               </DropdownMenuItem>
               <DropdownMenuItem onClick={()=>setIsDiaLogOpen(true)
               }>
@@ -310,6 +412,38 @@ const ImageButton=()=>{
               </DropdownMenuItem>
         </DropdownMenuContent>
         </DropdownMenu>
+
+        <input
+            ref={fileInputRef}
+            className="hidden"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            aria-label="Choose an image to upload"
+            onChange={(event)=>{
+                const file=event.currentTarget.files?.[0];
+                event.currentTarget.value="";
+                if(file) void handleFileUpload(file);
+            }}
+        />
+        {(uploadStatus||uploadError)&&(
+            <div className="flex items-center gap-2 text-xs" aria-live="polite">
+                {uploadStatus&&<span role="status">
+                    {uploadProgress===null
+                        ? uploadStatus
+                        : `Uploading image (${uploadProgress}%)…`}
+                </span>}
+                {uploadError&&<span role="alert" className="text-red-600">{uploadError}</span>}
+                {uploadStatus.startsWith("Uploading")&&(
+                    <button
+                        type="button"
+                        className="underline"
+                        onClick={()=>uploadRequestRef.current?.abort()}
+                    >
+                        Cancel
+                    </button>
+                )}
+            </div>
+        )}
 
         <Dialog open={isDiaLogOpen}  onOpenChange={setIsDiaLogOpen}>
               <DialogContent>
@@ -594,7 +728,7 @@ const ToolBar=({
 }
 
 
-export const Toolbar=()=>{
+export const Toolbar=({documentId}:{documentId:string})=>{
     const editor = useEditorStore(
         (state) => state.editor
     );
@@ -713,7 +847,7 @@ export const Toolbar=()=>{
 
             <Separator orientation="vertical" className="h-6 w-px bg-neutral-400"/>
                 <LinkButton/>
-                <ImageButton/>
+                <ImageButton documentId={documentId}/>
                 <AlignButton/>
                 <LineHeightButton/>
                 <ListButton/>

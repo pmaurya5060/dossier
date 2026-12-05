@@ -19,4 +19,12 @@ export default defineSchema({
       searchField: "title",
       filterFields: ["ownerId", "organizationId"],
     }),
+  imageAssets: defineTable({
+    documentId: v.id("documents"),
+    ownerId: v.string(),
+    // Kept server-side; never expose storageId as an image URL or document attribute.
+    storageId: v.id("_storage"),
+  })
+    .index("by_document_id", ["documentId"])
+    .index("by_storage_id", ["storageId"]),
 });
