@@ -20,12 +20,14 @@ interface RemoveDialogProps {
   documentId: Id<"documents">;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onReturnFocus?: () => void;
 }
 
 export const RemoveDialog = ({
   documentId,
   open,
   onOpenChange,
+  onReturnFocus,
 }: RemoveDialogProps) => {
   const remove = useMutation(api.documents.removeById);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -53,7 +55,12 @@ export const RemoveDialog = ({
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent onCloseAutoFocus={(e) => e.preventDefault()}>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onReturnFocus?.();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Are you sure?</AlertDialogTitle>
           <AlertDialogDescription>

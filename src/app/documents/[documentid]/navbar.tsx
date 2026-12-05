@@ -80,6 +80,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
     const [creationError, setCreationError] = useState(false);
     const [failedCreationKey, setFailedCreationKey] = useState<string | null>(null);
     const [clipboardError, setClipboardError] = useState(false);
+    const documentTitleButtonRef = useRef<HTMLButtonElement>(null);
     const {
       setHeading,
       setParagraph,
@@ -247,13 +248,14 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
     <nav className="flex min-w-0 items-center justify-between gap-2 sm:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
             <Link href="/" className="shrink-0">
-                <Image src="/logo.svg" alt="Logo" width={36} height={36} className="size-8 sm:size-9" />
+                <Image src="/logo.svg" alt="Dossier home" width={36} height={36} className="size-8 sm:size-9" />
             </Link>
             <div className="flex min-w-0 flex-1 flex-col">
                 {/*Document title*/}
                 <DocumentInput
                     title={documentTitle}
                     onRename={() => setRenameOpen(true)}
+                    buttonRef={documentTitleButtonRef}
                 />
                 {/*MenuBar*/}
                 <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
@@ -572,11 +574,13 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
       open={renameOpen}
       onOpenChange={setRenameOpen}
       onSuccess={setDocumentTitle}
+      onReturnFocus={() => documentTitleButtonRef.current?.focus()}
     />
     <RemoveDialog
       documentId={documentId}
       open={removeOpen}
       onOpenChange={setRemoveOpen}
+      onReturnFocus={() => documentTitleButtonRef.current?.focus()}
     />
     </>
   )

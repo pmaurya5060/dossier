@@ -4,9 +4,18 @@ import { AlignCenter, AlignJustify, AlignLeft, AlignRight, BoldIcon, ChevronDown
 import { cn } from "../../lib/utils";
 import {useEditorStore} from '@/store/use-editor-store';
 import { Separator } from "../../../components/ui/separator"
-import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from "@/src/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/src/components/ui/dropdown-menu";
 import {Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -20,6 +29,9 @@ import {
     getConvexSiteUrl,
     validateImageFile,
 } from "@/src/app/lib/image-storage";
+
+const toolbarFocusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2";
 
 interface ImageButtonProps {
     documentId: string;
@@ -41,26 +53,28 @@ const LineHeightButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Line spacing" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Line spacing" className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <ListCollapseIcon className="size-4"/>
             </button>
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
+            <DropdownMenuRadioGroup
+              aria-label="Line spacing"
+              value={
+                (editor?.isActive("heading")
+                  ? editor.getAttributes("heading").lineHeight
+                  : editor?.getAttributes("paragraph").lineHeight) || "normal"
+              }
+              onValueChange={(value) => editor?.chain().focus().setLineHeight(value).run()}
+            >
               {lineHeights.map(({label,value})=>
-                    <button 
-                    type="button"
-                    key={value}
-                    onClick={ () => editor?.chain().focus().setLineHeight(value).run()}
-                    className={cn(
-                        "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
-                        editor?.getAttributes("paragraph").lineHeight===value && "bg-neutral-200/80"
-                    )}
-                    >
+                    <DropdownMenuRadioItem key={value} value={value}>
                         <span className="text-sm">{label}</span>
-                    </button>   
+                    </DropdownMenuRadioItem>
 
             ) }
+            </DropdownMenuRadioGroup>
         </DropdownMenuContent>
         </DropdownMenu>
     )
@@ -124,7 +138,7 @@ const FontSizeButton=()=>{
                 aria-label="Decrease font size"
                 onClick={decrement}
 
-                className="h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+                className={cn("h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <MinusIcon className="size-4"/>
             </button>
             {isEditing?(
@@ -135,8 +149,9 @@ const FontSizeButton=()=>{
                     onChange={handleInputChange}
                     onBlur={handleInputBlur}
                     onKeyDown={handleKeyDown}
+                    autoFocus
 
-                    className="h-7 w-10 border border-neutral-400 rounded-sm bg-transparent focus:outline-none focus:ring-0 text-sm text-center"
+                    className={cn("h-7 w-10 border border-neutral-400 rounded-sm bg-transparent text-sm text-center", toolbarFocusRingClass)}
                 />
             ):(
                 <button 
@@ -146,7 +161,7 @@ const FontSizeButton=()=>{
                         setIsEditing(true);
                         setFontSize(currentFontSize);
                     }}
-                    className="h-7 w-10 border border-neutral-400 rounded-sm hover:bg-neutral-200/80 text-sm text-center"
+                    className={cn("h-7 w-10 border border-neutral-400 rounded-sm hover:bg-neutral-200/80 text-sm text-center", toolbarFocusRingClass)}
                 >
                     {currentFontSize}
                 </button>
@@ -156,7 +171,7 @@ const FontSizeButton=()=>{
                 aria-label="Increase font size"
                 onClick={increment}
 
-                className="h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+                className={cn("h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <PlusIcon className="size-4"/>
             </button>
         </div>
@@ -185,26 +200,21 @@ const ListButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Lists" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Lists" className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <ListIcon className="size-4"/>
             </button>
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
               {Lists.map(({label,icon:Icon,onClick,isActive})=>
-                    <button 
-                    type="button"
+                    <DropdownMenuCheckboxItem
                     key={label}
-                    aria-label={label}
-                    onClick={onClick}
-                    className={cn(
-                        "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
-                        isActive() && "bg-neutral-200/80"
-                    )}
+                    checked={isActive()}
+                    onCheckedChange={onClick}
                     >
                         <Icon className="size-4"/>
                         <span className="text-sm">{label}</span>
-                    </button>   
+                    </DropdownMenuCheckboxItem>
 
             ) }
         </DropdownMenuContent>
@@ -247,28 +257,25 @@ const AlignButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Text alignment" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Text alignment" className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <AlignLeft className="size-4"/>
             </button>
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
+            <DropdownMenuRadioGroup
+              aria-label="Text alignment"
+              value={alignments.find(({value})=>editor?.isActive({textAlign:value}))?.value || "left"}
+              onValueChange={(value) => editor?.chain().focus().setTextAlign(value).run()}
+            >
               {alignments.map(({label,value,icon:Icon})=>
-                    <button 
-                    type="button"
-                    key={value}
-                    aria-label={label}
-                    onClick={ () => editor?.chain().focus().setTextAlign(value).run()}
-                    className={cn(
-                        "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
-                        editor?.isActive({textAlign:value}) && "bg-neutral-200/80"
-                    )}
-                    >
+                    <DropdownMenuRadioItem key={value} value={value}>
                         <Icon className="size-4"/>
                         <span className="text-sm">{label}</span>
-                    </button>   
+                    </DropdownMenuRadioItem>
 
             ) }
+            </DropdownMenuRadioGroup>
         </DropdownMenuContent>
         </DropdownMenu>
     )
@@ -285,6 +292,7 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
     const [uploadError,setUploadError]=useState("");
     const [uploadProgress,setUploadProgress]=useState<number | null>(null);
     const fileInputRef=useRef<HTMLInputElement>(null);
+    const imageTriggerRef=useRef<HTMLButtonElement>(null);
     const uploadRequestRef=useRef<XMLHttpRequest | null>(null);
 
     useEffect(() => () => uploadRequestRef.current?.abort(), []);
@@ -390,7 +398,7 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
             }
         }}>
         <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Insert image" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button ref={imageTriggerRef} type="button" aria-label="Insert image" className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <ImageIcon className="size-4"/>
             </button>
 
@@ -405,8 +413,7 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
                 <UploadIcon className="size-4 mr-2"/>
                 Upload image
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={()=>setIsDiaLogOpen(true)
-              }>
+              <DropdownMenuItem onSelect={()=>setIsDiaLogOpen(true)}>
                 <Link2 className="size-4 mr-2"/>
                 Insert image from URL
               </DropdownMenuItem>
@@ -446,13 +453,23 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
         )}
 
         <Dialog open={isDiaLogOpen}  onOpenChange={setIsDiaLogOpen}>
-              <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:w-full">
+              <DialogContent
+                className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:w-full"
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    imageTriggerRef.current?.focus();
+                }}
+              >
                 <DialogHeader>
                     <DialogTitle>
                         Insert image URL
                     </DialogTitle>
+                    <DialogDescription>
+                      Paste a web address to insert an image.
+                    </DialogDescription>
                 </DialogHeader>
                 <Input
+                    autoFocus
                     aria-label="Image URL"
                     placeholder="Insert Image URL"
                     value={imageUrl}
@@ -485,36 +502,61 @@ const ImageButton=({documentId}:ImageButtonProps)=>{
 const LinkButton=()=>{
     const {editor}=useEditorStore();
     const [value,setValue] =useState(editor?.getAttributes("link").href || "");
+    const [isOpen,setIsOpen]=useState(false);
+    const triggerRef=useRef<HTMLButtonElement>(null);
 
-    const onChange=(href:string)=>{
+    const onChange=(event:React.FormEvent<HTMLFormElement>)=>{
+        event.preventDefault();
+        const href=value.trim();
+        if(!href) return;
         editor?.chain().focus().extendMarkRange("link").setLink({href}).run();
         setValue("");
+        setIsOpen(false);
     }
 
     return(
-        <DropdownMenu onOpenChange={(open)=>{
-            if(open){
+        <>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label="Insert link"
+          className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}
+          onClick={()=>{
                 setValue(editor?.getAttributes("link").href || "")
-            }
-        }}>
-        <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Insert link" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
-                <Link2 className="size-4"/>
-            </button>
-
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="p-2.5 flex items-center gap-x-2">
+                setIsOpen(true);
+          }}
+        >
+          <Link2 className="size-4"/>
+        </button>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              triggerRef.current?.focus();
+            }}
+          >
+            <form onSubmit={onChange}>
+              <DialogHeader>
+                <DialogTitle>Insert link</DialogTitle>
+                <DialogDescription>Enter the web address for the selected text.</DialogDescription>
+              </DialogHeader>
               <Input
-              aria-label="Link URL"
-              placeholder="https://example.com"
-              value={value}
-              onChange={(e)=>setValue(e.target.value)}
+                autoFocus
+                className="my-4"
+                aria-label="Link URL"
+                placeholder="https://example.com"
+                value={value}
+                onChange={(e)=>setValue(e.target.value)}
               />
-              <Button type="button" disabled={!value.trim()} onClick={()=>onChange(value)}>
-                Apply
-              </Button>
-        </DropdownMenuContent>
-        </DropdownMenu>
+              <DialogFooter>
+                <Button type="submit" disabled={!value.trim()}>
+                  Apply
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+        </>
     )
 
 }
@@ -523,7 +565,8 @@ const LinkButton=()=>{
 // highlighter dropdown
 const HighlightColorButton=()=>{
     const {editor} =useEditorStore();
-
+    const [isOpen,setIsOpen]=useState(false);
+    const triggerRef=useRef<HTMLButtonElement>(null);
     const value=editor?.getAttributes('highlight').color || "#000000";
 
     const onChange=(nextColor:string)=>{
@@ -531,23 +574,35 @@ const HighlightColorButton=()=>{
     };
 
     return(
-        <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Highlight color" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
-                <HighlighterIcon className="size-4"/>
-            </button>
-
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="p-2">
+        <>
+          <button ref={triggerRef} type="button" aria-label="Highlight color" className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)} onClick={()=>setIsOpen(true)}>
+            <HighlighterIcon className="size-4"/>
+          </button>
+          <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogContent
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                triggerRef.current?.focus();
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>Highlight color</DialogTitle>
+                <DialogDescription>Choose the highlight color for selected text.</DialogDescription>
+              </DialogHeader>
               <input
+                autoFocus
                 type="color"
                 aria-label="Highlight color"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                className="h-10 w-16 cursor-pointer rounded border border-neutral-300 bg-transparent"
+                className={cn("h-10 w-16 cursor-pointer rounded border border-neutral-300 bg-transparent", toolbarFocusRingClass)}
               />
-        </DropdownMenuContent>
-        </DropdownMenu>
+              <DialogFooter>
+                <Button type="button" onClick={()=>setIsOpen(false)}>Done</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
     )
 }
 
@@ -555,6 +610,8 @@ const HighlightColorButton=()=>{
 //Text color dropdown
 const TextColorButton=()=>{
     const {editor} =useEditorStore();
+    const [isOpen,setIsOpen]=useState(false);
+    const triggerRef=useRef<HTMLButtonElement>(null);
     const value=editor?.getAttributes("textStyle").color || "#000000";
 
     const onChange=(nextColor:string)=>{
@@ -562,26 +619,38 @@ const TextColorButton=()=>{
     };
 
     return(
-        <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Text color" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+        <>
+            <button ref={triggerRef} type="button" aria-label="Text color" className={cn("h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)} onClick={()=>setIsOpen(true)}>
                 <span className="text-xs">
                     A
                 </span>
                 <div className="h-0.5 w-full" style={{backgroundColor:value}}/>
             </button>
-
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="p-2">
-              <input
-                type="color"
-                aria-label="Text color"
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                className="h-10 w-16 cursor-pointer rounded border border-neutral-300 bg-transparent"
-              />
-        </DropdownMenuContent>
-        </DropdownMenu>
+            <Dialog open={isOpen} onOpenChange={setIsOpen}>
+              <DialogContent
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  triggerRef.current?.focus();
+                }}
+              >
+                <DialogHeader>
+                  <DialogTitle>Text color</DialogTitle>
+                  <DialogDescription>Choose the color for selected text.</DialogDescription>
+                </DialogHeader>
+                <input
+                  autoFocus
+                  type="color"
+                  aria-label="Text color"
+                  value={value}
+                  onChange={(e) => onChange(e.target.value)}
+                  className={cn("h-10 w-16 cursor-pointer rounded border border-neutral-300 bg-transparent", toolbarFocusRingClass)}
+                />
+                <DialogFooter>
+                  <Button type="button" onClick={()=>setIsOpen(false)}>Done</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+        </>
     )
 }
 
@@ -610,7 +679,7 @@ const HeadingLevelButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Paragraph style" className="h-7 min-w-7 shrink-0 flex items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Paragraph style" className={cn("h-7 min-w-7 shrink-0 flex items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <span className="truncate">
                     {getCurrentHeading()}
                 </span>
@@ -619,27 +688,26 @@ const HeadingLevelButton=()=>{
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
-            {Headings.map(({label,value,fontSize})=>(
-
-                <button
-                type="button"
-                onClick={()=>{
-                    if(value==0){
-                        editor?.chain().focus().setParagraph().run();
-                    }else{
-                        editor?.chain().focus().setHeading({level:value as Level}).run();
-                    }
-                }}
-                key={value}
-                style={{fontSize}}
-                className={cn(
-                    "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
-                    (value==0 && !editor?.isActive("heading")) || editor?.isActive("heading", {level:value}) && "bg-neutral-200/80"
-                )}                
-                >
-                    {label}
-                </button>
-            ))}
+            <DropdownMenuRadioGroup
+              aria-label="Paragraph style"
+              value={String(Headings.find(({value})=>value===0
+                ? !editor?.isActive("heading")
+                : editor?.isActive("heading",{level:value}))?.value ?? 0)}
+              onValueChange={(selectedValue)=>{
+                const value=Number(selectedValue);
+                if(value===0){
+                  editor?.chain().focus().setParagraph().run();
+                }else{
+                  editor?.chain().focus().setHeading({level:value as Level}).run();
+                }
+              }}
+            >
+              {Headings.map(({label,value,fontSize})=>(
+                <DropdownMenuRadioItem key={value} value={String(value)} style={{fontSize}}>
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
 
         </DropdownMenuContent>
         </DropdownMenu>
@@ -663,7 +731,7 @@ const FontFamilyButton = () => {
   return(
     <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Font family" className="h-7 w-30 shrink-0 flex items-center justify-between rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Font family" className={cn("h-7 w-30 shrink-0 flex items-center justify-between rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm", toolbarFocusRingClass)}>
                 <span className="truncate">
                     {editor?.getAttributes("textStyle").fontFamily || "Arial"}
                 </span>
@@ -672,20 +740,21 @@ const FontFamilyButton = () => {
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
-            {fonts.map(({label,value})=>(
-                <button 
-                type="button"
-                onClick={()=>editor?.chain().focus().setFontFamily(value).run()}
-                key={value}
-                className={cn(
-                    "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
-                    editor?.getAttributes("textStyle").fontFamily=== value && "bg-neutral-200/80"
-                )}
-                style={{fontFamily:value}}
+            <DropdownMenuRadioGroup
+              aria-label="Font family"
+              value={editor?.getAttributes("textStyle").fontFamily || "Arial"}
+              onValueChange={(value)=>editor?.chain().focus().setFontFamily(value).run()}
+            >
+              {fonts.map(({label,value})=>(
+                <DropdownMenuRadioItem
+                  key={value}
+                  value={value}
+                  style={{fontFamily:value}}
                 >
                     <span className= "text-sm">{label}</span>
-                </button>
-            ))}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
         </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -719,6 +788,7 @@ const ToolBar=({
         disabled={disabled}
         className={cn(
             "text-sm h-7 min-w-7 shrink-0 flex justify-center gap-1.5 rounded-sm hover:bg-neutral-200/80 disabled:cursor-not-allowed disabled:opacity-50",
+            toolbarFocusRingClass,
             toggle && isActive && "bg-neutral-200/80",
         )}
         >

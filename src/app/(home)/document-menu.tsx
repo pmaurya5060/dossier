@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MoreVertical,ExternalLinkIcon,TrashIcon,FilePenIcon } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { DropdownMenu, DropdownMenuItem,DropdownMenuContent,DropdownMenuTrigger } from "@/src/components/ui/dropdown-menu";
@@ -23,15 +23,26 @@ export const DocumentMenu=({
     const [menuOpen, setMenuOpen] = useState(false);
     const [renameOpen, setRenameOpen] = useState(false);
     const [removeOpen, setRemoveOpen] = useState(false);
+    const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
+    const returnFocus = () => {
+        if (menuTriggerRef.current?.isConnected) {
+            menuTriggerRef.current.focus();
+            return;
+        }
+        document.getElementById("documents-heading")?.focus();
+    };
 
     return(
         <>
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
             <DropdownMenuTrigger asChild>
                 <Button
+                    ref={menuTriggerRef}
                     variant="ghost"
                     size="icon"
                     className="rounded-full"
+                    aria-label={`Actions for ${title}`}
                     onClick={(e) => e.stopPropagation()}
                 >
                     <MoreVertical className="size-4"/>
@@ -77,11 +88,13 @@ export const DocumentMenu=({
             initialTitle={title}
             open={renameOpen}
             onOpenChange={setRenameOpen}
+            onReturnFocus={returnFocus}
         />
         <RemoveDialog
             documentId={documentId}
             open={removeOpen}
             onOpenChange={setRemoveOpen}
+            onReturnFocus={returnFocus}
         />
         </>
     )

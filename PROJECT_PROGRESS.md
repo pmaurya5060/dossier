@@ -2,7 +2,7 @@
 
 **Project:** Dossier  
 **Last updated:** 2026-12-06
-**Overall status:** P0 and P1 complete; P2-01 implementation complete but final visual verification blocked; remaining P2 not started
+**Overall status:** P0 and P1 complete; P2-01 is blocked on authenticated visual verification; P2-02 complete; remaining P2 not started
 
 | Priority | Status |
 |---|---|
@@ -60,7 +60,7 @@
 | ID | Task | Status | Depends on | Primary files | Verification | Notes |
 |---|---|---|---|---|---|---|
 | P2-01 | Responsive editor layout | BLOCKED | P0-04; P0-05 | Editor/ruler/toolbar/navbar/page | Lint/tsc/test/build pass; editor viewport check blocked by authentication | Implementation is in place; authenticated desktop/tablet/mobile visual validation remains. Print styles retained. |
-| P2-02 | Accessibility | NOT STARTED | P1-03; P1-04 | UI primitives; home/editor/dialogs | A11y/component tests/manual audit | Keyboard/focus/names. |
+| P2-02 | Accessibility | COMPLETE | P1-03; P1-04 | Home/editor, toolbar/ruler, dialogs, shared UI primitives | Lint/tsc/test/build/diff pass; targeted color contrast checks | Named controls; keyboard menu/ruler operation; dialog focus return; high-contrast focus rings. Manual screen-reader testing remains unavailable without an authenticated session. |
 | P2-03 | Remove dead code | NOT STARTED | P0-01; P1-04 | Listed source/UI files | Lint/build/tests | Behavioral cleanup only. |
 | P2-04 | Team sharing and ACL | NOT STARTED | P0/P1 core; P1-06 | Convex schema/functions/auth; home/editor UI | Membership/role cross-user tests | Membership required; not `organizationId` alone. |
 | P2-05 | Revision/lifecycle features | NOT STARTED | P0-02 through P0-05; P2-04 for teams | Convex schema/functions; home/editor | Lifecycle/ACL tests | Scope only after core persistence. |
@@ -457,6 +457,28 @@ Changed files: `src/app/documents/[documentid]/editor.tsx`, `src/app/documents/[
 
 The shared browser opened `/documents/responsive-check` and showed the Clerk “Sign in to Dossier” page, so the document editor and its controls were not accessible. No editor visual verification is claimed. To complete the requested check, an authenticated Clerk session for an account that owns or is authorized to open a Dossier document is needed in the shared browser, along with that document's route/ID. Then inspect 1440px, 768px, and 375px, including overflow, toolbar scrolling, navbar, ruler, menus, dialogs, and touch interaction. P2-01 remains blocked until that access is available.
 
+## P2-02 accessibility
+
+Completed on 2026-12-06:
+
+- Added accessible names to search controls, document actions, template creation buttons, carousel/slide regions, and the document editor. Document titles are keyboard-accessible links; the formatting ruler markers now expose slider names/values and support arrow, Page Up/Down, Home, and End keys.
+- Replaced interactive native buttons inside ARIA menu popups with menu item, checkbox, and radio primitives. Link and color controls now use labeled, focus-managed dialogs instead of embedding form controls in menu roles.
+- Added return-focus handling to rename/remove dialogs, labels and error descriptions to rename input, and live/busy announcements for loading and creation states.
+- Strengthened visible keyboard focus indicators on shared buttons, inputs, menus, editor and toolbar controls.
+- Verified key small-text contrast on the gray `#F1F3F4` surface: changed ruler labels from neutral-500 (4.26:1) to neutral-700 (9.32:1), and template errors from red-600 (4.34:1) to red-700 (5.81:1). The blue-600 focus indicator is 4.64:1 on that surface.
+
+Changed files: `src/app/(home)/document-menu.tsx`, `src/app/(home)/document-row.tsx`, `src/app/(home)/documents.table.tsx`, `src/app/(home)/navbar.tsx`, `src/app/(home)/search-input.tsx`, `src/app/(home)/templates-gallery.tsx`, `src/app/documents/[documentid]/document-input.tsx`, `src/app/documents/[documentid]/editor.tsx`, `src/app/documents/[documentid]/navbar.tsx`, `src/app/documents/[documentid]/ruler.tsx`, `src/app/documents/[documentid]/toolbar.tsx`, `src/components/fullscreen-loader.tsx`, `src/components/remove-dialog.tsx`, `src/components/rename-dialog.tsx`, `src/components/ui/button.tsx`, `src/components/ui/dialog.tsx`, `src/components/ui/dropdown-menu.tsx`, `src/components/ui/input.tsx`, and `src/components/ui/menubar.tsx`.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 10 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 8 test files, 101 tests passed. |
+| `npm run build` | PASS — production build and route generation completed. |
+| `git diff --check` | PASS — no whitespace errors. |
+
+Limitation: manual screen-reader testing was not available; the shared browser session is at the Clerk sign-in page. No automated accessibility test dependency was added.
+
 ## Current blockers
 
 1. Team sharing is not implemented; `organizationId` alone grants no authorization.
@@ -483,3 +505,4 @@ The shared browser opened `/documents/responsive-check` and showed the Clerk “
 | 2026-12-05 | Completed P1-07: added backend title/modified sorting with stable keyset pagination, owner-safe search, server-maintained update timestamps, list loading/empty/error/pagination states, and sorting/timestamp security tests (101 tests pass). All requested verification passed. | Copilot |
 | 2026-12-06 | Implemented responsive editor layout, viewport-constrained menus/dialog, touch-scrollable controls, and a width-aware touch ruler; lint, TypeScript, tests, production build, and diff checks pass. Editor visual verification remains blocked by Clerk authentication. | Copilot |
 | 2026-12-06 | Attempted final visual verification in the shared browser; the target document route displayed Clerk sign-in. Requested an authenticated account with access to a Dossier document and its route/ID; made no further code changes. | Copilot |
+| 2026-12-06 | Completed P2-02: improved accessible names, keyboard and menu semantics, dialog focus return, live status feedback, focus indicators, ruler keyboard controls, and contrast on gray surfaces. Lint, TypeScript, tests, build, and diff checks pass; manual screen-reader testing remains unavailable in the unauthenticated browser. | Copilot |

@@ -25,6 +25,7 @@ interface RenameDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: (title: string) => void;
+  onReturnFocus?: () => void;
 }
 
 export const RenameDialog = ({
@@ -33,6 +34,7 @@ export const RenameDialog = ({
   open,
   onOpenChange,
   onSuccess,
+  onReturnFocus,
 }: RenameDialogProps) => {
   if (!open) return null;
 
@@ -43,6 +45,7 @@ export const RenameDialog = ({
       initialTitle={initialTitle}
       onOpenChange={onOpenChange}
       onSuccess={onSuccess}
+      onReturnFocus={onReturnFocus}
     />
   );
 };
@@ -52,6 +55,7 @@ const RenameDialogContent = ({
   initialTitle,
   onOpenChange,
   onSuccess,
+  onReturnFocus,
 }: Omit<RenameDialogProps, "open">) => {
   const update = useMutation(api.documents.updateById);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -87,7 +91,12 @@ const RenameDialogContent = ({
 
   return (
     <Dialog open onOpenChange={handleOpenChange}>
-      <DialogContent onCloseAutoFocus={(e) => e.preventDefault()}>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onReturnFocus?.();
+        }}
+      >
         <form onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>Rename document</DialogTitle>
@@ -96,10 +105,15 @@ const RenameDialogContent = ({
             </DialogDescription>
           </DialogHeader>
           <div className="my-4">
+            <label htmlFor="rename-document-title" className="sr-only">
+              Document name
+            </label>
             <Input
+              id="rename-document-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Document name"
+              autoComplete="off"
               maxLength={MAX_DOCUMENT_TITLE_LENGTH}
               disabled={isUpdating}
               aria-invalid={errorMessage !== null}

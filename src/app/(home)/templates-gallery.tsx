@@ -60,9 +60,9 @@ export const TemplatesGallery = () => {
   return (
     <div className="bg-[#F1F3F4]">
       <div className="max-w-7xl mx-auto px-16 py-6 flex flex-col gap-y-4">
-        <h3 className="font-medium">Start a new document</h3>
+        <h3 id="document-templates-heading" className="font-medium">Start a new document</h3>
         {creationError && (
-          <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
+          <div role="alert" className="flex items-center gap-3 text-sm text-red-700">
             <span>Could not create the document. Your selection is ready to retry.</span>
             {failedSelection && (
               <button
@@ -81,11 +81,19 @@ export const TemplatesGallery = () => {
             )}
           </div>
         )}
-        <Carousel>
+        <span role="status" className="sr-only">
+          {isCreating ? "Creating document..." : ""}
+        </span>
+        <Carousel
+          aria-label="Document templates"
+          aria-labelledby="document-templates-heading"
+          aria-busy={isCreating}
+        >
           <CarouselContent className="-ml-4">
             {templates.map((template) => (
               <CarouselItem 
                 key={template.id}
+                aria-label={`${template.label} template`}
                 className="basis-1/2 sm:basis-1/4 lg:basis-1/5 xl:basis-1/6 2xl:basis-[14.285714%] pl-4"
               >
                 <div
@@ -94,6 +102,8 @@ export const TemplatesGallery = () => {
                     isCreating && "pointer-events-none opacity-50"
                   )}>
                     <button
+                      type="button"
+                      aria-label={`Create a ${template.label} document`}
                       disabled={isCreating}
                       onClick={() => void onTemplateClick(template)}
                       style={{
@@ -102,7 +112,7 @@ export const TemplatesGallery = () => {
                         backgroundPosition: "center",
                         backgroundRepeat: "no-repeat",
                       }}
-                      className="size-full hover:border-blue-500 rounded-sm border hover:bg-blue-50 transition flex flex-col items-center justify-center gap-y-4 bg-white"
+                      className="size-full hover:border-blue-500 rounded-sm border hover:bg-blue-50 transition flex flex-col items-center justify-center gap-y-4 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                     />
                     <p className="text-sm font-medium truncate">
                       {template.label}

@@ -27,13 +27,13 @@ export const Ruler = () => {
     return () => observer.disconnect();
   }, []);
 
-  const handleLeftPointerDown: React.PointerEventHandler<HTMLDivElement> = (e) => {
+  const handleLeftPointerDown: React.PointerEventHandler<HTMLButtonElement> = (e) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     setIsDraggingLeft(true);
   };
 
-  const handleRightPointerDown: React.PointerEventHandler<HTMLDivElement> = (e) => {
+  const handleRightPointerDown: React.PointerEventHandler<HTMLButtonElement> = (e) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     setIsDraggingRight(true);
@@ -53,7 +53,7 @@ export const Ruler = () => {
           const newLeftPosition = Math.min(rawPosition, maxLeftPosition);
           setLeftMargin(newLeftPosition);
         }else if(isDraggingRight){
-          const maxRightPosition = DOCUMENT_WIDTH - leftMargin + 100;
+          const maxRightPosition = DOCUMENT_WIDTH - leftMargin - 100;
           const newRightPosition = Math.max(DOCUMENT_WIDTH - rawPosition, 0);
           const constrainedRightPosition = Math.min(newRightPosition, maxRightPosition);
           setRightMargin(constrainedRightPosition);
@@ -66,10 +66,10 @@ export const Ruler = () => {
     setIsDraggingLeft(false);
     setIsDraggingRight(false);
   }; 
-  const handleLeftPointerDoubleClick: React.MouseEventHandler<HTMLDivElement> = () => {
+  const handleLeftPointerDoubleClick: React.MouseEventHandler<HTMLButtonElement> = () => {
     setLeftMargin(56);
   }
-  const handleRightPointerDoubleClick: React.MouseEventHandler<HTMLDivElement> = () => {
+  const handleRightPointerDoubleClick: React.MouseEventHandler<HTMLButtonElement> = () => {
     setRightMargin(56);
   }
 
@@ -91,6 +91,8 @@ export const Ruler = () => {
           onPointerDown={handleLeftPointerDown}
           onDoubleClick={handleLeftPointerDoubleClick}
           rulerWidth={rulerWidth}
+          maxValue={DOCUMENT_WIDTH - rightMargin - 100}
+          onAdjust={setLeftMargin}
         />
         <Marker
           position={rightMargin}
@@ -99,6 +101,10 @@ export const Ruler = () => {
           onPointerDown={handleRightPointerDown}
           onDoubleClick={handleRightPointerDoubleClick}
           rulerWidth={rulerWidth}
+          maxValue={DOCUMENT_WIDTH}
+          minValue={leftMargin + 100}
+          ariaValue={DOCUMENT_WIDTH - rightMargin}
+          onAdjust={(value)=>setRightMargin(DOCUMENT_WIDTH-value)}
         />
         <div className="absolute inset-x-0 bottom-0 h-full">
           <div className="relative h-full w-full">
@@ -115,12 +121,12 @@ export const Ruler = () => {
                   {isMajor ? (
                     <>
                       <div className="absolute bottom-0 w-px h-3 bg-neutral-500" />
-                      <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] text-neutral-500">
+                      <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] text-neutral-700">
                         {marker / 10 + 1}
                       </span>
                     </>
                   ) : (
-                    <div className="absolute bottom-0 w-px h-1.5 bg-neutral-400" />
+                    <div className="absolute bottom-0 w-px h-1.5 bg-neutral-500" />
                   )}
                 </div>
               );
@@ -136,9 +142,13 @@ interface MarkerProps{
     position:number;
     isLeft:boolean;
     isDragging:boolean;
-    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
-    onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => void;
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => void;
+    onDoubleClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
     rulerWidth:number;
+    maxValue:number;
+    minValue?:number;
+    ariaValue?:number;
+    onAdjust:(value:number)=>void;
 }
 
 const Marker=({
@@ -148,15 +158,50 @@ const Marker=({
   onPointerDown,
   onDoubleClick,
   rulerWidth,
+  maxValue,
+  minValue=0,
+  ariaValue=position,
+  onAdjust,
 }:MarkerProps)=>{
+  const handleKeyDown:React.KeyboardEventHandler<HTMLButtonElement>=(event)=>{
+    const step=event.shiftKey?10:1;
+    let nextValue=ariaValue;
+    if(event.key==="ArrowLeft"||event.key==="ArrowDown"){
+      nextValue-=step;
+    }else if(event.key==="ArrowRight"||event.key==="ArrowUp"){
+      nextValue+=step;
+    }else if(event.key==="PageDown"){
+      nextValue-=10;
+    }else if(event.key==="PageUp"){
+      nextValue+=10;
+    }else if(event.key==="Home"){
+      nextValue=minValue;
+    }else if(event.key==="End"){
+      nextValue=maxValue;
+    }else{
+      return;
+    }
+    event.preventDefault();
+    onAdjust(Math.max(minValue,Math.min(nextValue,maxValue)));
+  };
+
   return(
-    <div
-      className="absolute top-0 z-[5] h-full w-6 touch-none cursor-ew-resize"
+    <button
+      type="button"
+      role="slider"
+      aria-label={isLeft?"Left margin":"Right margin"}
+      aria-orientation="horizontal"
+      aria-valuemin={minValue}
+      aria-valuemax={maxValue}
+      aria-valuenow={Math.round(ariaValue)}
+      aria-valuetext={`${Math.round(position)} pixels from ${isLeft?"left":"right"}`}
+      onKeyDown={handleKeyDown}
+      className="absolute top-0 z-[5] h-full w-6 appearance-none border-0 bg-transparent p-0 touch-none cursor-ew-resize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
       style={{[isLeft?"left":"right"]: `${(position * rulerWidth) / DOCUMENT_WIDTH}px`}}
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}
     >
-    <FaCaretDown className="absolute top-0 left-1/2 transform -translate-x-1/2  fill-blue-500" />
+    <FaCaretDown aria-hidden="true" className="absolute top-0 left-1/2 transform -translate-x-1/2  fill-blue-500" />
     <div 
       className="absolute left-1/2 top-4 transform -translate-x-1/2 duration-150"
       style={{
@@ -167,7 +212,7 @@ const Marker=({
         display:isDragging?"block":"none",
       }}
     />
-    </div>
+    </button>
     
 
   )

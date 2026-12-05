@@ -112,9 +112,11 @@ export const Editor=({ documentId, initialContent }: EditorProps)=>{
     immediatelyRender:false,
     editorProps:{
       attributes:{
+         "aria-label": "Document content",
+         "aria-multiline": "true",
          style: "padding-left:clamp(20px,6.86vw,56px);padding-right:clamp(20px,6.86vw,56px);",
       class:
-        "ProseMirror focus:outline-none bg-white border border-[#c7c7c7] shadow-sm min-h-[1056px] w-[816px] max-w-full pt-[72px] pb-[72px] cursor-text print:max-w-none",
+        "ProseMirror focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset bg-white border border-[#c7c7c7] shadow-sm min-h-[1056px] w-[816px] max-w-full pt-[72px] pb-[72px] cursor-text print:max-w-none",
       },
     },
     extensions:[

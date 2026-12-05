@@ -43,7 +43,7 @@ export const DocumentsTable=({
     return (
            <div className="max-w-screen-xl mx-auto px-16 py-6 flex flex-col gap-5">
                <div className="flex items-center justify-between gap-4">
-                <h2 className="text-lg font-medium">Your documents</h2>
+                <h2 id="documents-heading" tabIndex={-1} className="text-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2">Your documents</h2>
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">
                   Sort by
                   <select
@@ -60,7 +60,7 @@ export const DocumentsTable=({
                         onSortChange(nextSort);
                       }
                     }}
-                    className="rounded-md border bg-white px-2 py-1 text-foreground"
+                    className="rounded-md border bg-white px-2 py-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                   >
                     <option value="modified-desc">Last modified (newest)</option>
                     <option value="modified-asc">Last modified (oldest)</option>
@@ -79,7 +79,7 @@ export const DocumentsTable=({
                 <TableHeader>
                 <TableRow className="hover:bg-transparent border-none">
                     <TableHead>Title</TableHead>
-                    <TableHead>&nbsp;</TableHead>
+                    <TableHead><span className="sr-only">Document actions</span></TableHead>
                     <TableHead className="hidden md:table-cell">Shared</TableHead>
                     <TableHead className="hidden md:table-cell">Created at</TableHead>
                 </TableRow>
@@ -109,6 +109,8 @@ export const DocumentsTable=({
                     variant="ghost" 
                     size="sm" 
                     onClick={loadMore}
+                    aria-busy={isLoadingMore}
+                    aria-live="polite"
                     disabled={isLoadingMore}>
                         {isLoadingMore ? "Loading more..." : "Load more"}
                 </Button> : (
