@@ -1,23 +1,20 @@
 "use client";
 
-import {AlignCenter, AlignLeft, AlignRight, ArrowUpDown, Baseline, BoldIcon, Highlighter, Image, Italic, Link2, List, ListOrdered, ListTodo, LucideIcon, MessageSquarePlusIcon, PaintRoller, Printer, Redo2Icon, RemoveFormattingIcon, Search, SpellCheckIcon, Underline, Undo2Icon,ChevronDownIcon, HighlighterIcon, ImageIcon, UploadIcon, SearchIcon, AlignJustify, ListIcon, MinusIcon, PlusIcon, ListCollapseIcon} from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, BoldIcon, ChevronDownIcon, HighlighterIcon, ImageIcon, Italic, Link2, List, ListCollapseIcon, ListIcon, ListOrdered, ListTodo, LucideIcon, MinusIcon, PlusIcon, Printer, Redo2Icon, RemoveFormattingIcon, SpellCheckIcon, Underline, Undo2Icon, UploadIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 import {useEditorStore} from '@/store/use-editor-store';
 import { Separator } from "../../../components/ui/separator"
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from "@/src/components/ui/dropdown-menu";
 import {Dialog,
-  DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger, } from "@/src/components/ui/dialog";
+} from "@/src/components/ui/dialog";
 import { Button} from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input"
 import {type Level} from "@tiptap/extension-heading";
 import { useState } from "react";
-import TextAlign from "@tiptap/extension-text-align";
 
 
 //LineHeghtBUtton
@@ -35,7 +32,7 @@ const LineHeightButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Line spacing" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <ListCollapseIcon className="size-4"/>
             </button>
 
@@ -43,6 +40,7 @@ const LineHeightButton=()=>{
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
               {lineHeights.map(({label,value})=>
                     <button 
+                    type="button"
                     key={value}
                     onClick={ () => editor?.chain().focus().setLineHeight(value).run()}
                     className={cn(
@@ -84,7 +82,13 @@ const FontSizeButton=()=>{
     };
 
     const handleInputBlur=()=>{
-        setInputValue(inputValue);
+        const size = parseInt(inputValue);
+        if(!isNaN(size) && size>0){
+            updateFontSize(inputValue);
+        }else{
+            setInputValue(fontSize);
+            setIsEditing(false);
+        }
     };
 
     const handleKeyDown =(e:React.KeyboardEvent<HTMLInputElement>)=>{
@@ -107,14 +111,17 @@ const FontSizeButton=()=>{
     return(
         <div className="flex items-center gap-x-0.5">
             <button 
+                type="button"
+                aria-label="Decrease font size"
                 onClick={decrement}
 
-                className="h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+                className="h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <MinusIcon className="size-4"/>
             </button>
             {isEditing?(
                 <input
                     type="text"
+                    aria-label="Font size"
                     value={inputValue}
                     onChange={handleInputChange}
                     onBlur={handleInputBlur}
@@ -124,19 +131,23 @@ const FontSizeButton=()=>{
                 />
             ):(
                 <button 
+                    type="button"
+                    aria-label="Edit font size"
                     onClick={()=>{
                         setIsEditing(true);
                         setFontSize(currentFontSize);
                     }}
-                    className="h-7 w-10 border border-neutral-400 rounded-sm hoveer:bg-neutral-200/80 text-sm text-center"
+                    className="h-7 w-10 border border-neutral-400 rounded-sm hover:bg-neutral-200/80 text-sm text-center"
                 >
                     {currentFontSize}
                 </button>
             )}
             <button 
+                type="button"
+                aria-label="Increase font size"
                 onClick={increment}
 
-                className="h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+                className="h-7 w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <PlusIcon className="size-4"/>
             </button>
         </div>
@@ -149,13 +160,13 @@ const ListButton=()=>{
 
     const Lists=[
         {
-            label: "bullet-list",
+            label: "Bulleted list",
             icon: List,
             onClick: () => editor?.chain().focus().toggleBulletList().run(),
             isActive:()=>editor?.isActive("bulletList") || false,
         },
         {
-            label: "ordered-list",
+            label: "Numbered list",
             icon: ListOrdered,
             onClick: () =>editor?.chain().focus().toggleOrderedList().run(),
             isActive:()=>editor?.isActive("orderedList") || false,
@@ -165,7 +176,7 @@ const ListButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Lists" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <ListIcon className="size-4"/>
             </button>
 
@@ -173,7 +184,9 @@ const ListButton=()=>{
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
               {Lists.map(({label,icon:Icon,onClick,isActive})=>
                     <button 
+                    type="button"
                     key={label}
+                    aria-label={label}
                     onClick={onClick}
                     className={cn(
                         "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
@@ -197,25 +210,25 @@ const AlignButton=()=>{
 
     const alignments=[
         {
-                label: "align-left",
+                label: "Left",
                 value:"left",
                 icon: AlignLeft,
                 // onClick: () => editor?.chain().focus().setTextAlign("left").run(),
             },
             {
-                label: "align-center",
+                label: "Center",
                 value:"center",
                 icon: AlignCenter,
                 // onClick: () => editor?.chain().focus().setTextAlign("center").run(),
             },
             {
-                label: "align-right",
+                label: "Right",
                 value:"right",
                 icon: AlignRight,
                 // onClick: () => editor?.chain().focus().setTextAlign("right").run(),
             },
             {
-                label: "align-justify",
+                label: "Justify",
                 value:"justify",
                 icon: AlignJustify,
                 // ,
@@ -225,7 +238,7 @@ const AlignButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Text alignment" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <AlignLeft className="size-4"/>
             </button>
 
@@ -233,11 +246,13 @@ const AlignButton=()=>{
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
               {alignments.map(({label,value,icon:Icon})=>
                     <button 
+                    type="button"
                     key={value}
+                    aria-label={label}
                     onClick={ () => editor?.chain().focus().setTextAlign(value).run()}
                     className={cn(
                         "flex items-center gap-x-2 px-2 py-1 rounded-sm hover:bg-neutral-200/80",
-                        editor?.isActive({TextAlign:value}) && "bg-neutral-200/80"
+                        editor?.isActive({textAlign:value}) && "bg-neutral-200/80"
                     )}
                     >
                         <Icon className="size-4"/>
@@ -261,25 +276,10 @@ const ImageButton=()=>{
         editor?.chain().focus().setImage({src: href}).run();
         setImageUrl(href);
     }
-    const onUpload = () => {
-        const input = document.createElement("input");
-        input.type = "file";
-        input.accept = "image/*";
-
-        input.onchange = (e) => {
-            const file = (e.target as HTMLInputElement).files?.[0];
-
-            if (file) {
-                const imageUrl = URL.createObjectURL(file);
-                onChange(imageUrl);
-            }
-        };
-        input.click();
-    };
-
     const handleImageUrlSubmit=()=>{
-        if(imageUrl){
-            onChange(imageUrl);
+        const url = imageUrl.trim();
+        if(url){
+            onChange(url);
             setImageUrl("");
             setIsDiaLogOpen(false);
         }
@@ -293,20 +293,20 @@ const ImageButton=()=>{
             }
         }}>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Insert image" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <ImageIcon className="size-4"/>
             </button>
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="">
-              <DropdownMenuItem onClick={onUpload}>
-                <UploadIcon className="size-4 m4-2"/>
-                Upload
+              <DropdownMenuItem disabled>
+                <UploadIcon className="size-4 mr-2"/>
+                Upload (Coming soon)
               </DropdownMenuItem>
               <DropdownMenuItem onClick={()=>setIsDiaLogOpen(true)
               }>
-                <SearchIcon className="size-4 mr-2"/>
-                Paste Image url
+                <Link2 className="size-4 mr-2"/>
+                Insert image from URL
               </DropdownMenuItem>
         </DropdownMenuContent>
         </DropdownMenu>
@@ -319,6 +319,7 @@ const ImageButton=()=>{
                     </DialogTitle>
                 </DialogHeader>
                 <Input
+                    aria-label="Image URL"
                     placeholder="Insert Image URL"
                     value={imageUrl}
                     onChange={(e)=>{setImageUrl(e.target.value)}}
@@ -330,8 +331,12 @@ const ImageButton=()=>{
                 >
                 </Input>
               <DialogFooter>
-                <Button onClick={handleImageUrlSubmit}>
-
+                <Button
+                  type="button"
+                  disabled={!imageUrl.trim()}
+                  onClick={handleImageUrlSubmit}
+                >
+                  Insert image
                 </Button>
               </DialogFooter>
               </DialogContent>
@@ -359,18 +364,19 @@ const LinkButton=()=>{
             }
         }}>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Insert link" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <Link2 className="size-4"/>
             </button>
 
         </DropdownMenuTrigger>
         <DropdownMenuContent className="p-2.5 flex items-center gap-x-2">
               <Input
+              aria-label="Link URL"
               placeholder="https://example.com"
               value={value}
               onChange={(e)=>setValue(e.target.value)}
               />
-              <Button onClick={()=>onChange(value)}>
+              <Button type="button" disabled={!value.trim()} onClick={()=>onChange(value)}>
                 Apply
               </Button>
         </DropdownMenuContent>
@@ -393,7 +399,7 @@ const HighlightColorButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Highlight color" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <HighlighterIcon className="size-4"/>
             </button>
 
@@ -401,6 +407,7 @@ const HighlightColorButton=()=>{
         <DropdownMenuContent className="p-2">
               <input
                 type="color"
+                aria-label="Highlight color"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 className="h-10 w-16 cursor-pointer rounded border border-neutral-300 bg-transparent"
@@ -423,7 +430,7 @@ const TextColorButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Text color" className="h-7 min-w-7 shrink-0 flex flex-col items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <span className="text-xs">
                     A
                 </span>
@@ -434,6 +441,7 @@ const TextColorButton=()=>{
         <DropdownMenuContent className="p-2">
               <input
                 type="color"
+                aria-label="Text color"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 className="h-10 w-16 cursor-pointer rounded border border-neutral-300 bg-transparent"
@@ -468,7 +476,7 @@ const HeadingLevelButton=()=>{
     return(
         <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <button className="h-7 min-w-7 shrink-0 flex items-center justify-center rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Paragraph style" className="h-7 min-w-7 shrink-0 flex items-center justify-center rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <span className="truncate">
                     {getCurrentHeading()}
                 </span>
@@ -480,11 +488,12 @@ const HeadingLevelButton=()=>{
             {Headings.map(({label,value,fontSize})=>(
 
                 <button
+                type="button"
                 onClick={()=>{
                     if(value==0){
                         editor?.chain().focus().setParagraph().run();
                     }else{
-                        editor?.chain().focus().toggleHeading({level:value as Level}).run();
+                        editor?.chain().focus().setHeading({level:value as Level}).run();
                     }
                 }}
                 key={value}
@@ -520,15 +529,9 @@ const FontFamilyButton = () => {
   return(
     <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            {/* </DropdownMenuTrigger>Radix UI: Use `asChild` when providing your own element. */}
-            {/* </DropdownMenu> </DropdownMenuTrigger>Without `asChild`, Radix renders its own element (e.g. <button>). */}
-            {/* </DropdownMenuTrigger>Wrapping a <button> inside DropdownMenuTrigger creates: */}
-            {/* </DropdownMenuTrigger><button><button>...</button></button> */}
-            {/* </DropdownMenuTrigger>causing invalid HTML and hydration errors. */}
-            {/* </DropdownMenuTrigger>`asChild` tells Radix to use the child element instead of creating a new one. */}
-            <button className="h-7 w-30 shrink-0 flex items-center justify-between rounded-sm hoveer:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
+            <button type="button" aria-label="Font family" className="h-7 w-30 shrink-0 flex items-center justify-between rounded-sm hover:bg-neutral-200/80 px-1.5 overflow-hidden text-sm">
                 <span className="truncate">
-                    {editor?.getAttributes("textStyle").fontFamily || "Ariel"}
+                    {editor?.getAttributes("textStyle").fontFamily || "Arial"}
                 </span>
                 <ChevronDownIcon className="ml-2 size-4 shrink-0"></ChevronDownIcon>
             </button>
@@ -537,6 +540,7 @@ const FontFamilyButton = () => {
         <DropdownMenuContent className="p-1 flex flex-col gap-y-1">
             {fonts.map(({label,value})=>(
                 <button 
+                type="button"
                 onClick={()=>editor?.chain().focus().setFontFamily(value).run()}
                 key={value}
                 className={cn(
@@ -555,22 +559,34 @@ const FontFamilyButton = () => {
 
 
 interface ToolBarbuttonProps{
+    label:string;
     onClick?:()=>void;
     isActive?:boolean;
+    disabled?:boolean;
+    toggle?:boolean;
     icon:LucideIcon;
 }
 
 const ToolBar=({
+    label,
     onClick,
     isActive,
+    disabled,
+    toggle,
     icon:Icon,
 }:ToolBarbuttonProps)=>{
     return(
         <button
+        type="button"
         onClick={onClick}
+        aria-label={label}
+        aria-pressed={toggle ? isActive : undefined}
+        title={label}
+        disabled={disabled}
         className={cn(
-  "text-sm h-7 min-w-7 flexjustify-center gap-1.5 rounded-sm overflow-x-auto "
-)}
+            "text-sm h-7 min-w-7 flex justify-center gap-1.5 rounded-sm overflow-x-auto hover:bg-neutral-200/80 disabled:cursor-not-allowed disabled:opacity-50",
+            toggle && isActive && "bg-neutral-200/80",
+        )}
         >
             <Icon className="size-4"/>
         </button>
@@ -582,96 +598,86 @@ export const Toolbar=()=>{
     const editor = useEditorStore(
         (state) => state.editor
     );
+    const [spellcheckEnabled, setSpellcheckEnabled] = useState(true);
     const section:{
         label:string;
         icon:LucideIcon;
-        onClick:()=>void;
+        onClick?:()=>void;
         isActive:boolean;
+        disabled?:boolean;
+        toggle?:boolean;
     }[][]=[
         [
             {
-                label:"search",
-                icon:Search,
-                onClick:()=>console.log("search clicked"),
-                isActive:true,
-            },
-            {
-                label:"undo",
+                label:"Undo",
                 icon:Undo2Icon,
                 onClick: () =>
                     editor?.chain().focus().undo().run(),
-                isActive: editor?.can().undo() || false,
+                isActive: false,
+                disabled: !editor?.can().undo(),
             },
             {
-                label:"redo",
+                label:"Redo",
                 icon:Redo2Icon,
                 onClick:()=>editor?.chain().focus().redo().run(),
-                isActive:editor?.can().undo() || false,
+                isActive:false,
+                disabled:!editor?.can().redo(),
             },
             {
-                label:"printer",
+                label:"Print",
                 icon:Printer,
                 onClick:()=>window.print(),
-                isActive:true,
+                isActive:false,
             },
             {
-                label:"spell",
+                label:"Spellcheck",
                 icon:SpellCheckIcon,
                 onClick:()=>{
-                    const current =editor?.view.dom.getAttribute("spellcheck");
-                    editor?.view.dom.setAttribute("spellcheck",current==="false"?"true":"false");
+                    const nextEnabled = !spellcheckEnabled;
+                    editor?.view.dom.setAttribute("spellcheck",String(nextEnabled));
+                    setSpellcheckEnabled(nextEnabled);
                 },
-                isActive:true,
+                isActive:spellcheckEnabled,
+                toggle:true,
             },
         ],
         [
             {
-                label:"bold",
+                label:"Bold",
                 icon:BoldIcon,
                  onClick:() =>editor?.chain().focus().toggleBold().run(),
                 isActive:editor?.isActive("bold") || false,
+                toggle:true,
             },
             {
-                label:"italic",
+                label:"Italic",
                 icon:Italic,
                 onClick:()=> editor?.chain().focus().toggleItalic().run(),
                 isActive:editor?.isActive("italic") || false,
+                toggle:true,
             },
             {
-                label:"underline",
+                label:"Underline",
                 icon:Underline,
                 onClick:()=>editor?.chain().focus().toggleUnderline().run(),
                 isActive:editor?.isActive("underline") || false,
+                toggle:true,
             },
         ],
         [
             {
-                label:"comment",
-                icon:MessageSquarePlusIcon,
-                onClick:()=>console.log("plus clicked"),
-                isActive:true,
-            },
-        ],
-        [
-            
-            {
-                label: "sort",
-                icon: ArrowUpDown,
-                onClick: () => console.log("sort clicked"),
-                isActive: false,
-            }  ,
-            {
-                label: "todo-list",
+                label: "Checklist",
                 icon: ListTodo,
                 onClick: () =>  editor?.chain().focus().toggleTaskList().run(),
                 isActive:editor?.isActive("taskList") || false,
+                toggle:true,
             },
             
             {
-                label: "remove-formatting",
+                label: "Remove text formatting",
                 icon: RemoveFormattingIcon,
                 onClick: () =>editor?.chain().focus().unsetAllMarks().run(),
-                isActive:editor?.isActive("removeFormatting") || false,
+                isActive:false,
             },
         ],
 
@@ -711,15 +717,12 @@ export const Toolbar=()=>{
                 <AlignButton/>
                 <LineHeightButton/>
                 <ListButton/>
-                {section[2].map((item)=>(
-                    <ToolBar key={item.label} {...item} />
-                ))}
             
 
 
             <Separator orientation="vertical" className="h-6 bg-neutral-800"/>
 
-            {section[3].map((item)=>(
+            {section[2].map((item)=>(
                 <ToolBar key={item.label} {...item} />
             ))}
         </div>

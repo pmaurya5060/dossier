@@ -1,11 +1,23 @@
 "use client"
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link" 
 import Image from "next/image"
+import { useRouter } from "next/navigation";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { useEditorStore } from "@/store/use-editor-store";
 import type { Id } from "@/convex/_generated/dataModel";
 import { RenameDialog } from "@/src/components/rename-dialog";
+import { RemoveDialog } from "@/src/components/remove-dialog";
+import { blankDocumentTemplate } from "@/src/constants/templates";
+import {
+  copySelectedText,
+  createBlankDocument,
+  createFormattingActions,
+  cutSelectedText,
+  pastePlainText,
+} from "./menu-actions";
 import {
     Menubar,
     MenubarContent,
@@ -48,7 +60,6 @@ import {
     PaintbrushIcon,
     EraserIcon,
 } from "lucide-react";
-import { BsFilePdf } from "react-icons/bs";
 
 import { DocumentInput } from "./document-input"
 
@@ -59,8 +70,23 @@ interface NavbarProps {
 
 export const Navbar = ({ documentId, title }: NavbarProps) => {
     const { editor, saveNow } = useEditorStore();
+    const router = useRouter();
+    const create = useMutation(api.documents.create);
+    const creationInFlight = useRef(false);
     const [documentTitle, setDocumentTitle] = useState(title);
     const [renameOpen, setRenameOpen] = useState(false);
+    const [removeOpen, setRemoveOpen] = useState(false);
+    const [isCreating, setIsCreating] = useState(false);
+    const [creationError, setCreationError] = useState(false);
+    const [failedCreationKey, setFailedCreationKey] = useState<string | null>(null);
+    const [clipboardError, setClipboardError] = useState(false);
+    const {
+      setHeading,
+      setParagraph,
+      toggleBulletList,
+      toggleOrderedList,
+      clearFormatting,
+    } = createFormattingActions(editor);
 
     const onDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -84,17 +110,6 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
     const onSaveDocument = () => {
       if (!editor || !saveNow) return;
       void saveNow();
-    };
-
-    const onSavePDF = () => {
-        window.print();
-    }
-    const onSaveHTML = () => {
-    if (!editor) return;
-    onDownload(
-        new Blob([editor.getHTML()], { type: "text/html" }),
-        "document.html"
-    );
     };
 
     const onSaveText = () => {
@@ -128,14 +143,6 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
     }).run();
     };
 
-    const setHeading = (level: 1 | 2 | 3) => {
-    editor
-      ?.chain()
-      .focus()
-      .toggleHeading({ level })
-      .run();
-  };
-
   const setAlign = (
     align: "left" | "center" | "right" | "justify"
   ) => {
@@ -158,26 +165,86 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
     editor?.chain().focus().toggleUnderline().run();
   };
 
-  const bulletList = () => {
-    editor?.chain().focus().toggleBulletList().run();
+  const onCreateDocument = async (creationKey = crypto.randomUUID()) => {
+    if (creationInFlight.current) return;
+    creationInFlight.current = true;
+    setIsCreating(true);
+    setCreationError(false);
+    setFailedCreationKey(null);
+
+    let newDocumentId: string;
+    try {
+      newDocumentId = await createBlankDocument(create, creationKey);
+    } catch {
+      creationInFlight.current = false;
+      setIsCreating(false);
+      setCreationError(true);
+      setFailedCreationKey(creationKey);
+      return;
+    }
+
+    creationInFlight.current = false;
+    setIsCreating(false);
+    router.push(`/documents/${newDocumentId}`);
   };
 
-  const orderedList = () => {
-    editor?.chain().focus().toggleOrderedList().run();
+  const onCopy = async () => {
+    if (!editor || editor.state.selection.empty) return;
+    const { from, to } = editor.state.selection;
+    const selectedText = editor.state.doc.textBetween(from, to, "\n");
+    if (!selectedText) return;
+    try {
+      await copySelectedText(
+        selectedText,
+        (text) => navigator.clipboard.writeText(text),
+      );
+      setClipboardError(false);
+    } catch {
+      setClipboardError(true);
+    }
   };
 
-  const clearFormatting = () => {
-    editor
-      ?.chain()
-      .focus()
-      .unsetAllMarks()
-      .clearNodes()
-      .run();
+  const onCut = async () => {
+    if (!editor || editor.state.selection.empty) return;
+    const selection = editor.state.selection;
+    const selectedText = editor.state.doc.textBetween(
+      selection.from,
+      selection.to,
+      "\n",
+    );
+    if (!selectedText) return;
+    try {
+      await cutSelectedText(
+        selectedText,
+        (text) => navigator.clipboard.writeText(text),
+        () => {
+          if (editor.state.selection.eq(selection)) {
+            editor.chain().focus().deleteSelection().run();
+          }
+        },
+      );
+      setClipboardError(false);
+    } catch {
+      setClipboardError(true);
+    }
+  };
+
+  const onPaste = async () => {
+    if (!editor) return;
+    try {
+      await pastePlainText(
+        () => navigator.clipboard.readText(),
+        (text) => editor.chain().focus().insertContent(text).run(),
+      );
+      setClipboardError(false);
+    } catch {
+      setClipboardError(true);
+    }
   };
 
   return (
     <>
-    <nav className="flex items-center justify-between">
+    <nav className="flex items-center justify-between gap-4">
         <div className="flex gap-2 items-center">
             <Link href="/">
                 <Image src="/logo.svg" alt="Logo" width={36} height={36} />
@@ -209,22 +276,19 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                         <FileJsonIcon className="size-4 mr-2" />
                                         Download JSON
                                     </MenubarItem>
-
-                                    <MenubarItem onClick={onSavePDF}>
-                                        <BsFilePdf className="size-4 mr-2" />
-                                        PDF
-                                    </MenubarItem>
-
                                     <MenubarItem onClick={onSaveText}>
                                         <FileTextIcon className="size-4 mr-2" />
-                                        Text
+                                        Download text
                                     </MenubarItem>
                                     </MenubarSubContent>
                                 </MenubarSub>
 
-                                <MenubarItem>
+                                <MenubarItem
+                                  disabled={isCreating}
+                                  onSelect={() => void onCreateDocument()}
+                                >
                                     <FilePlusIcon className="size-4 mr-2" />
-                                    New Document
+                                    {isCreating ? "Creating document..." : blankDocumentTemplate.label}
                                 </MenubarItem>
 
                                 <MenubarSeparator />
@@ -234,7 +298,7 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                     Rename
                                 </MenubarItem>
 
-                                <MenubarItem>
+                                <MenubarItem onSelect={() => setRemoveOpen(true)}>
                                     <Trash2Icon className="size-4 mr-2" />
                                     Remove
                                 </MenubarItem>
@@ -254,30 +318,39 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                             <MenubarTrigger className="text-sm font-normal py-0.5 px-1.75 rounded-sm hover:bg-muted h-auto"> 
                             Edit</MenubarTrigger>
                             <MenubarContent>
-                                <MenubarItem onClick={onUndo}>
+                                <MenubarItem disabled={!editor?.can().undo()} onClick={onUndo}>
                                     Undo
                                     <MenubarShortcut>⌘Z</MenubarShortcut>
                                 </MenubarItem>
 
-                                <MenubarItem onClick={onRedo}>
+                                <MenubarItem disabled={!editor?.can().redo()} onClick={onRedo}>
                                     Redo
                                     <MenubarShortcut>⌘⇧Z</MenubarShortcut>
                                 </MenubarItem>
 
                                 <MenubarSeparator />
 
-                                <MenubarItem>
-                                    Cut
+                                <MenubarItem
+                                  disabled={!editor}
+                                  onSelect={() => void onCut()}
+                                >
+                                    Cut as plain text
                                     <MenubarShortcut>⌘X</MenubarShortcut>
                                 </MenubarItem>
 
-                                <MenubarItem>
-                                    Copy
+                                <MenubarItem
+                                  disabled={!editor}
+                                  onSelect={() => void onCopy()}
+                                >
+                                    Copy as plain text
                                     <MenubarShortcut>⌘C</MenubarShortcut>
                                 </MenubarItem>
 
-                                <MenubarItem>
-                                    Paste
+                                <MenubarItem
+                                  disabled={!editor}
+                                  onSelect={() => void onPaste()}
+                                >
+                                    Paste plain text
                                     <MenubarShortcut>⌘V</MenubarShortcut>
                                 </MenubarItem>
                             </MenubarContent>
@@ -323,13 +396,13 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                     <LinkIcon className="size-4 mr-2" />
                                     Link
                                 </MenubarItem>
-                                <MenubarItem >
+                                <MenubarItem disabled>
                                     <MessageSquarePlusIcon className="size-4 mr-2" />
-                                    Comment
+                                    Comment (Coming soon)
                                 </MenubarItem>
-                                <MenubarItem >
+                                <MenubarItem disabled>
                                     <PencilRulerIcon className="size-4 mr-2" />
-                                    Drawing
+                                    Drawing (Coming soon)
                                 </MenubarItem>
                             </MenubarContent>
                         </MenubarMenu>
@@ -376,17 +449,22 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                 </MenubarSubTrigger>
 
                                 <MenubarSubContent>
-                                    <MenubarItem>
+                                    <MenubarItem onSelect={setParagraph}>
+                                    <TypeIcon className="size-4 mr-2" />
+                                    Normal text
+                                    </MenubarItem>
+
+                                    <MenubarItem onSelect={() => setHeading(1)}>
                                     <Heading1Icon className="size-4 mr-2" />
                                     Heading 1
                                     </MenubarItem>
 
-                                    <MenubarItem>
+                                    <MenubarItem onSelect={() => setHeading(2)}>
                                     <Heading2Icon className="size-4 mr-2" />
                                     Heading 2
                                     </MenubarItem>
 
-                                    <MenubarItem>
+                                    <MenubarItem onSelect={() => setHeading(3)}>
                                     <Heading3Icon className="size-4 mr-2" />
                                     Heading 3
                                     </MenubarItem>
@@ -400,12 +478,12 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                                 </MenubarSubTrigger>
 
                                 <MenubarSubContent>
-                                    <MenubarItem >
+                                    <MenubarItem onSelect={toggleBulletList}>
                                     <ListIcon className="size-4 mr-2" />
                                     Bulleted List
                                     </MenubarItem>
 
-                                    <MenubarItem >
+                                    <MenubarItem onSelect={toggleOrderedList}>
                                     <ListOrderedIcon className="size-4 mr-2" />
                                     Numbered List
                                     </MenubarItem>
@@ -447,12 +525,12 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
 
                                 <MenubarSeparator />
 
-                                <MenubarItem>
+                                <MenubarItem disabled>
                                 <PaintbrushIcon className="size-4 mr-2" />
-                                Paint Format
+                                Paint Format (Coming soon)
                                 </MenubarItem>
 
-                                <MenubarItem>
+                                <MenubarItem onSelect={clearFormatting}>
                                 <EraserIcon className="size-4 mr-2" />
                                 Clear Formatting
                                 <MenubarShortcut>⌘\</MenubarShortcut>
@@ -464,6 +542,29 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
                 </div>
             </div>
         </div>
+        <div className="flex items-center gap-3 text-sm">
+          {isCreating && <span role="status">Creating document...</span>}
+          {clipboardError && (
+            <p role="alert" className="text-red-600">
+              Clipboard access failed. You can use keyboard shortcuts instead.
+            </p>
+          )}
+          {creationError && (
+            <div role="alert" className="flex items-center gap-2 text-red-600">
+              <span>Could not create the document.</span>
+              <button
+                type="button"
+                disabled={isCreating || !failedCreationKey}
+                onClick={() => {
+                  if (failedCreationKey) void onCreateDocument(failedCreationKey);
+                }}
+                className="underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+        </div>
     </nav>
     <RenameDialog
       documentId={documentId}
@@ -471,6 +572,11 @@ export const Navbar = ({ documentId, title }: NavbarProps) => {
       open={renameOpen}
       onOpenChange={setRenameOpen}
       onSuccess={setDocumentTitle}
+    />
+    <RemoveDialog
+      documentId={documentId}
+      open={removeOpen}
+      onOpenChange={setRemoveOpen}
     />
     </>
   )

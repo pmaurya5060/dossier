@@ -50,7 +50,7 @@
 | P1-01 | Document search | COMPLETE | P0-02 | Search input/page/hook; `convex/documents.ts`; schema | Matching/partial/empty/owner/auth/pagination tests; lint/tsc/test/build | Nuqs-driven search is debounced; the existing search index provides case-insensitive prefix matching, filtered only by authenticated owner. |
 | P1-02 | Template initial content | COMPLETE | P0-04; P0-07; P1-06 | `src/constants/templates.ts`; template gallery; Convex create mutation/schema | Template content/create/reload/idempotency/asset tests; lint/tsc/test/build | Templates provide canonical TipTap JSON; retries reuse an owner-scoped creation key; asset typo fixed. |
 | P1-03 | Mutation/route error handling | COMPLETE | P0-02 through P0-06 | Home/editor/dialog components; Convex functions | Failure/retry/pending/input/auth/query tests; lint/tsc/test/build | Generic recoverable errors; dialogs stay open while pending; sensitive server details are not displayed. |
-| P1-04 | Complete menus/placeholders | NOT STARTED | P0-03 through P0-06 | Editor navbar/toolbar; home menu | Handler/manual UI tests | Remove or implement console-only controls. |
+| P1-04 | Complete menus/placeholders | COMPLETE | P0-03 through P0-06 | Editor navbar/toolbar; menu action helpers/tests; templates | 5 focused handler tests; lint/tsc/test/build/diff | Wired supported actions; removed inert search/sort controls and explicitly disabled out-of-scope features. |
 | P1-05 | Real image storage | NOT STARTED | P0-04 | Editor/toolbar/navbar; Convex schema/functions; storage config | Upload/reload/invalid-file tests | Replace blob URLs. |
 | P1-06 | Input validation | COMPLETE | P0-04; P0-06 | Convex mutations; shared content/title validators; editor inputs | Boundary/invalid payload/authorization tests; lint/tsc/test/build | Enforce 120-character titles, 512 KiB TipTap JSON, bounded search terms, and safe TipTap structure/attributes. |
 | P1-07 | Sorting/list states | NOT STARTED | P0-02; P1-01 | Home page/table/row; Convex query/schema | Sorting/pagination tests | Include loading/empty/error states. |
@@ -349,6 +349,30 @@ Completed on 2026-12-05:
 
 **P1-03 status: COMPLETE.**
 
+## P1-04 actual implementation and verification
+
+Completed on 2026-12-05:
+
+- Audited editor File (save/download/print/new/rename/remove), Edit (undo/redo/cut/copy/paste), Insert (image URL/table/link/comment/drawing), and Format (text styles/headings/lists/alignment/Paint Format/Clear Formatting) menus.
+- Audited toolbar undo/redo/print/spellcheck, text formatting, checklist, remove-formatting, font family/size, colors, link/image insertion, alignment, and line spacing. Audited home search, pagination, template creation, and document Rename/Remove/Open in New Tab; these home controls already had meaningful behavior and were unchanged.
+- New Document creates the existing canonical blank template through the authenticated, validated, owner-scoped idempotent Convex mutation. Remove opens the shared confirmation dialog. Heading, paragraph, list, and clear-formatting entries now invoke editor commands.
+- Cut/Copy/Paste now use the browser clipboard as plain text; cut deletes only after the clipboard write succeeds. Clipboard failures show safe feedback. Toolbar controls now have accessible names and correct active/disabled states; spellcheck reflects and toggles its state.
+- Removed inert editor-local Search and Sort toolbar buttons. Comment, Drawing, Paint Format, and file-image Upload remain visible as explicitly disabled “Coming soon” items. Removed the misleading PDF export entry (it only opened Print); Print remains available. URL-based image insertion remains functional.
+- Added five focused tests for blank-document creation arguments, formatting commands, clipboard copy/cut/paste, empty paste, and preserving selection on clipboard failure. No image storage, sorting, sharing, or collaboration was added.
+
+| Command | Result |
+|---|---|
+| `npm run lint` | PASS — 0 errors; 11 existing warnings remain. |
+| `npx tsc --noEmit` | PASS — no TypeScript diagnostics. |
+| `npm test` | PASS — 6 test files, 80 tests passed. |
+| `npm run build` | PASS — production build and route generation completed; existing lint warnings remain. |
+| `git diff --check` | PASS — no whitespace errors. |
+| Standalone runtime validation | BLOCKED — setup failed before assertions: npm could not unlink the existing `lightningcss` native binary (`EPERM`). All five requested checks passed independently. |
+
+Remaining explicit placeholders: Comment, Drawing, Paint Format, and file-image Upload. These are marked disabled/Coming soon; image storage remains P1-05.
+
+**P1-04 status: COMPLETE.**
+
 ## P1-06 actual implementation and verification
 
 Completed on 2026-12-05:
@@ -392,3 +416,4 @@ Completed on 2026-12-05:
 | 2026-12-05 | Completed P1-03: added recoverable create/delete/rename/save/search and route-query error feedback, pending-dialog guards, safe retry paths, and mutation failure/retry tests. | Copilot |
 | 2026-12-05 | Completed P1-06: added shared server/client title and TipTap JSON validation, payload/depth/node limits, owner-preserving validation order, search-term bounds, and exact-boundary/malformed/authorization/autosave tests (65 tests pass). P0 progress status corrected to COMPLETE. | Copilot |
 | 2026-12-05 | Completed P1-02: supplied canonical TipTap content for all seven templates, persisted/reloaded it through the owner-only create mutation, added owner-scoped idempotent retry, corrected the business-letter asset path, and verified all requested checks (75 tests pass). | Copilot |
+| 2026-12-05 | Completed P1-04: wired editor menu actions, implemented safe plain-text clipboard operations and retryable blank creation, removed inert toolbar controls, clearly disabled out-of-scope placeholders, and verified the requested checks (80 tests pass). Standalone runtime setup was blocked by an npm `lightningcss` file-lock error. | Copilot |

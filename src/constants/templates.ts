@@ -31,13 +31,15 @@ const documentContent = (...content: JSONContent[]): JSONContent => ({
   content,
 });
 
+export const blankDocumentTemplate: DocumentTemplate = {
+  id: "blank",
+  label: "Blank Document",
+  imageUrl: "/blank-document.svg",
+  content: documentContent(paragraph()),
+};
+
 export const templates: DocumentTemplate[] = [
-  {
-    id: "blank",
-    label: "Blank Document",
-    imageUrl: "/blank-document.svg",
-    content: documentContent(paragraph()),
-  },
+  blankDocumentTemplate,
   {
     id: "software-proposal",
     label: "Software Proposal",
